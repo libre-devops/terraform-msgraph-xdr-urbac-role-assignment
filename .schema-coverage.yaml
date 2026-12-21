@@ -1,0 +1,23 @@
+# Provider arguments and blocks this module deliberately does not expose.
+#
+# `just schema-coverage` (and CI) compares every resource in the module with the provider schema and
+# fails on any argument or block the module does not set, any deprecated or removed one it still
+# sets, and a missing timeouts block. A gap left on purpose is listed here with the reason, so the
+# decision is reviewed in the pull request. path is the resource type, then the argument or block,
+# with nested blocks separated by dots. An entry that no longer matches a gap fails the check too.
+
+exclusions:
+  - path: msgraph_resource.create_method
+    reason: Graph creates Unified RBAC roles and assignments with a POST to the collection, the default.
+  - path: msgraph_resource.create_query_parameters
+    reason: Creating a role or an assignment takes no query parameters.
+  - path: msgraph_resource.delete_query_parameters
+    reason: Deleting a role or an assignment takes no query parameters.
+  - path: msgraph_resource.read_query_parameters
+    reason: A get of one role or assignment returns it whole.
+  - path: msgraph_resource.update_query_parameters
+    reason: Updating a role or an assignment takes no query parameters.
+  - path: msgraph_resource.response_export_values
+    reason: >-
+      The module needs only each object's id, which the resource's id attribute already holds; the
+      rest of what the outputs give comes from the inputs.

@@ -1,0 +1,494 @@
+# Plan-time tests with a mocked msgraph provider: no cloud, no credentials. The principal lookup is
+# overridden with the types Graph would return, so the tests pin what the module sends, how it
+# expands entries, and what the guard and the validations refuse.
+
+mock_provider "msgraph" {}
+
+# 1111... is a group, 2222... a user, 3333... a service principal. 4444... is not in the directory.
+override_data {
+  target = data.msgraph_resource_action.principals
+  values = {
+    output = {
+      objects = [
+        { id = "11111111-1111-1111-1111-111111111111", type = "#microsoft.graph.group" },
+        { id = "22222222-2222-2222-2222-222222222222", type = "#microsoft.graph.user" },
+        { id = "33333333-3333-3333-3333-333333333333", type = "#microsoft.graph.servicePrincipal" },
+      ]
+    }
+  }
+}
+
+override_data {
+  target = data.msgraph_resource.role_by_name
+  values = {
+    output = {
+      found       = 1
+      id          = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+      permissions = ["microsoft.xdr/securityposture/read"]
+    }
+  }
+}
+
+override_data {
+  target = data.msgraph_resource.role_by_id
+  values = {
+    output = {
+      permissions = ["microsoft.xdr/configuration/security/manage"]
+    }
+  }
+}
+
+override_data {
+  target = data.msgraph_resource.custom_app_scopes
+  values = {
+    output = {
+      scopes = [
+        { id = "00567", type = "DeviceGroups", name = "Tier 0 servers" },
+        { id = "00123", type = "UserGroupIds", name = "Shared" },
+        { id = "00124", type = "DeviceGroups", name = "Shared" },
+      ]
+    }
+  }
+}
+
+variables {
+  role_definitions = {
+    "SOC Analyst" = {
+      description = "Triage alerts and run basic response"
+      permissions = [
+        "microsoft.xdr/secops/securitydata/alerts/manage",
+        "microsoft.xdr/secops/rawdata/huntingschema/read",
+      ]
+    }
+    "Defender Settings Admin" = {
+      permissions = ["microsoft.xdr/configuration/security/manage"]
+    }
+  }
+}
+
+run "nothing_without_inputs" {
+  command = plan
+
+  variables {
+    role_definitions = {}
+    role_assignments = {}
+  }
+
+  assert {
+    condition     = length(msgraph_resource.role_definition) + length(msgraph_resource.role_assignment) == 0
+    error_message = "With no inputs, nothing should be created."
+  }
+
+  assert {
+    condition     = length(data.msgraph_resource_action.principals) + length(data.msgraph_resource.custom_app_scopes) == 0
+    error_message = "With no assignments, nothing should be looked up."
+  }
+}
+
+run "defines_and_assigns" {
+  # Applied against the mock, so role ids exist and the assignment can be checked against them.
+  command = apply
+
+  variables {
+    role_assignments = {
+      soc = {
+        role_definition_keys = ["SOC Analyst"]
+        principal_ids        = ["11111111-1111-1111-1111-111111111111"]
+        data_sources         = ["Mdi", "Mde"]
+      }
+    }
+  }
+
+  assert {
+    condition     = msgraph_resource.role_definition["SOC Analyst"].url == "roleManagement/defender/roleDefinitions" && msgraph_resource.role_definition["SOC Analyst"].api_version == "beta"
+    error_message = "Roles should be created in the Defender provider's collection, through Graph beta."
+  }
+
+  assert {
+    condition     = msgraph_resource.role_definition["SOC Analyst"].body.displayName == "SOC Analyst" && msgraph_resource.role_definition["SOC Analyst"].body.description == "Triage alerts and run basic response"
+    error_message = "A role should be named by its key, with its description."
+  }
+
+  assert {
+    condition     = msgraph_resource.role_definition["SOC Analyst"].body.rolePermissions[0].allowedResourceActions == tolist(["microsoft.xdr/secops/rawdata/huntingschema/read", "microsoft.xdr/secops/securitydata/alerts/manage"])
+    error_message = "A role's permissions should be sent sorted, as allowedResourceActions."
+  }
+
+  assert {
+    condition     = !can(msgraph_resource.role_definition["Defender Settings Admin"].body.description)
+    error_message = "A description not given should be left out."
+  }
+
+  assert {
+    condition     = msgraph_resource.role_assignment["soc|r0"].url == "roleManagement/defender/roleAssignments"
+    error_message = "Assignments should be created in the Defender provider's collection."
+  }
+
+  assert {
+    condition     = msgraph_resource.role_assignment["soc|r0"].body.roleDefinitionId == msgraph_resource.role_definition["SOC Analyst"].id
+    error_message = "role_definition_keys should resolve to the id of the role this call creates."
+  }
+
+  assert {
+    condition     = msgraph_resource.role_assignment["soc|r0"].body.displayName == "soc" && msgraph_resource.role_assignment["soc|r0"].body.appScopeIds == tolist(["Mde", "Mdi"])
+    error_message = "A one-role entry should be named by its label, with its data sources sorted."
+  }
+
+  assert {
+    condition     = msgraph_resource.role_assignment["soc|r0"].body.principalIds == tolist(["11111111-1111-1111-1111-111111111111"])
+    error_message = "The principals given should be sent."
+  }
+
+  assert {
+    condition     = length(output.guarded_assignments) == 0 && output.role_definitions["Defender Settings Admin"].privileged && !output.role_definitions["SOC Analyst"].privileged
+    error_message = "Only the settings role should be privileged, and the SOC assignment should not be guarded."
+  }
+}
+
+run "expands_by_role" {
+  command = plan
+
+  variables {
+    role_assignments = {
+      tier1 = {
+        role_names           = ["Posture Reader"]
+        role_definition_keys = ["SOC Analyst"]
+        principal_ids        = ["11111111-1111-1111-1111-111111111111", "22222222-2222-2222-2222-222222222222"]
+        data_sources         = ["Mde"]
+        display_name         = "Tier 1"
+      }
+    }
+  }
+
+  assert {
+    condition     = length(msgraph_resource.role_assignment) == 2
+    error_message = "An entry should become one assignment per role, with every principal in each."
+  }
+
+  assert {
+    condition     = msgraph_resource.role_assignment["tier1|r0"].body.displayName == "Tier 1 (Posture Reader)" && msgraph_resource.role_assignment["tier1|r1"].body.displayName == "Tier 1 (SOC Analyst)"
+    error_message = "A several-role entry should add the role to each assignment's name."
+  }
+
+  assert {
+    condition     = msgraph_resource.role_assignment["tier1|r0"].body.roleDefinitionId == "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+    error_message = "role_names should resolve to the id Graph returns for the name."
+  }
+
+  assert {
+    condition     = length(msgraph_resource.role_assignment["tier1|r0"].body.principalIds) == 2
+    error_message = "Both principals should be in each assignment."
+  }
+}
+
+run "guard_refuses_privileged_to_user" {
+  command = plan
+
+  variables {
+    role_assignments = {
+      admins = {
+        role_definition_keys = ["Defender Settings Admin"]
+        principal_ids        = ["22222222-2222-2222-2222-222222222222"]
+        data_sources         = ["Mde"]
+      }
+    }
+  }
+
+  expect_failures = [msgraph_resource.role_assignment]
+}
+
+run "guard_refuses_privileged_over_all_data_sources" {
+  command = plan
+
+  variables {
+    role_assignments = {
+      admins = {
+        role_definition_keys = ["Defender Settings Admin"]
+        principal_ids        = ["11111111-1111-1111-1111-111111111111"]
+        all_data_sources     = true
+      }
+    }
+  }
+
+  expect_failures = [msgraph_resource.role_assignment]
+}
+
+run "guard_allows_privileged_to_group" {
+  command = plan
+
+  variables {
+    role_assignments = {
+      admins = {
+        role_definition_keys = ["Defender Settings Admin"]
+        principal_ids        = ["11111111-1111-1111-1111-111111111111"]
+        data_sources         = ["Mde", "Mdi"]
+      }
+    }
+  }
+
+  assert {
+    condition     = output.guarded_assignments == ["admins|r0"]
+    error_message = "A privileged role to a group should be guarded and allowed."
+  }
+}
+
+run "guard_opts_out" {
+  command = plan
+
+  variables {
+    role_assignments = {
+      breakglass = {
+        role_definition_keys = ["Defender Settings Admin"]
+        principal_ids        = ["22222222-2222-2222-2222-222222222222"]
+        all_data_sources     = true
+        constrain_privileged = false
+      }
+    }
+  }
+
+  assert {
+    condition     = length(output.guarded_assignments) == 0 && msgraph_resource.role_assignment["breakglass|r0"].body.appScopeIds == tolist(["/"])
+    error_message = "constrain_privileged = false should lift the guard, and all_data_sources should send \"/\"."
+  }
+}
+
+run "guard_sees_wildcards" {
+  command = plan
+
+  variables {
+    role_definitions = {
+      "Everything" = { permissions = ["microsoft.xdr/*"] }
+    }
+    role_assignments = {
+      everything = {
+        role_definition_keys = ["Everything"]
+        principal_ids        = ["22222222-2222-2222-2222-222222222222"]
+        data_sources         = ["Mde"]
+      }
+    }
+  }
+
+  expect_failures = [msgraph_resource.role_assignment, check.custom_roles_avoid_wildcards]
+}
+
+run "guard_reads_roles_given_by_id" {
+  command = plan
+
+  variables {
+    role_assignments = {
+      existing = {
+        role_ids      = ["bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"]
+        principal_ids = ["22222222-2222-2222-2222-222222222222"]
+        data_sources  = ["Mde"]
+      }
+    }
+  }
+
+  # The role read for that id holds a privileged permission, so the user is refused.
+  expect_failures = [msgraph_resource.role_assignment]
+}
+
+run "refuses_missing_principals" {
+  command = plan
+
+  variables {
+    role_assignments = {
+      soc = {
+        role_definition_keys = ["SOC Analyst"]
+        principal_ids        = ["44444444-4444-4444-4444-444444444444"]
+        data_sources         = ["Mde"]
+      }
+    }
+  }
+
+  expect_failures = [msgraph_resource.role_assignment]
+}
+
+run "refuses_service_principals" {
+  command = plan
+
+  variables {
+    role_assignments = {
+      soc = {
+        role_definition_keys = ["SOC Analyst"]
+        principal_ids        = ["33333333-3333-3333-3333-333333333333"]
+        data_sources         = ["Mde"]
+      }
+    }
+  }
+
+  expect_failures = [msgraph_resource.role_assignment]
+}
+
+run "skips_lookup_when_asked" {
+  command = plan
+
+  variables {
+    check_principals = false
+    role_assignments = {
+      admins = {
+        role_definition_keys = ["Defender Settings Admin"]
+        principal_ids        = ["44444444-4444-4444-4444-444444444444"]
+        data_sources         = ["Mde"]
+      }
+    }
+  }
+
+  assert {
+    condition     = length(data.msgraph_resource_action.principals) == 0
+    error_message = "check_principals = false should skip the lookup."
+  }
+
+  expect_failures = [check.guard_sees_principal_types]
+}
+
+run "resolves_scope_names" {
+  command = plan
+
+  variables {
+    role_assignments = {
+      servers = {
+        role_definition_keys = ["SOC Analyst"]
+        principal_ids        = ["11111111-1111-1111-1111-111111111111"]
+        data_sources         = ["Mde"]
+        scope_names          = ["Tier 0 servers"]
+      }
+    }
+  }
+
+  assert {
+    condition     = msgraph_resource.role_assignment["servers|r0"].body.appScopeIds == tolist(["/DeviceGroups/00567", "Mde"])
+    error_message = "A scope name should resolve to /<type>/<id>, alongside the data sources."
+  }
+}
+
+run "refuses_ambiguous_scope_names" {
+  command = plan
+
+  variables {
+    role_assignments = {
+      shared = {
+        role_definition_keys = ["SOC Analyst"]
+        principal_ids        = ["11111111-1111-1111-1111-111111111111"]
+        scope_names          = ["Shared"]
+      }
+    }
+  }
+
+  expect_failures = [data.msgraph_resource.custom_app_scopes]
+}
+
+run "refuses_unknown_role_names" {
+  command = plan
+
+  override_data {
+    target = data.msgraph_resource.role_by_name
+    values = {
+      output = { found = 0, id = null, permissions = null }
+    }
+  }
+
+  variables {
+    role_assignments = {
+      soc = {
+        role_names    = ["No Such Role"]
+        principal_ids = ["11111111-1111-1111-1111-111111111111"]
+        data_sources  = ["Mde"]
+      }
+    }
+  }
+
+  expect_failures = [data.msgraph_resource.role_by_name]
+}
+
+run "validates_where_an_assignment_applies" {
+  command = plan
+
+  variables {
+    role_assignments = {
+      nowhere = {
+        role_definition_keys = ["SOC Analyst"]
+        principal_ids        = ["11111111-1111-1111-1111-111111111111"]
+      }
+    }
+  }
+
+  expect_failures = [var.role_assignments]
+}
+
+run "validates_all_data_sources_alone" {
+  command = plan
+
+  variables {
+    role_assignments = {
+      both = {
+        role_definition_keys = ["SOC Analyst"]
+        principal_ids        = ["11111111-1111-1111-1111-111111111111"]
+        data_sources         = ["Mde"]
+        all_data_sources     = true
+      }
+    }
+  }
+
+  expect_failures = [var.role_assignments]
+}
+
+run "validates_data_sources" {
+  command = plan
+
+  variables {
+    role_assignments = {
+      typo = {
+        role_definition_keys = ["SOC Analyst"]
+        principal_ids        = ["11111111-1111-1111-1111-111111111111"]
+        data_sources         = ["MDE"]
+      }
+    }
+  }
+
+  expect_failures = [var.role_assignments]
+}
+
+run "validates_slash_in_app_scope_ids" {
+  command = plan
+
+  variables {
+    role_assignments = {
+      hidden = {
+        role_definition_keys = ["SOC Analyst"]
+        principal_ids        = ["11111111-1111-1111-1111-111111111111"]
+        app_scope_ids        = ["/"]
+      }
+    }
+  }
+
+  expect_failures = [var.role_assignments]
+}
+
+run "validates_role_definition_keys" {
+  command = plan
+
+  variables {
+    role_assignments = {
+      missing = {
+        role_definition_keys = ["Not Defined"]
+        principal_ids        = ["11111111-1111-1111-1111-111111111111"]
+        data_sources         = ["Mde"]
+      }
+    }
+  }
+
+  expect_failures = [var.role_assignments]
+}
+
+run "validates_permission_strings" {
+  command = plan
+
+  variables {
+    role_definitions = {
+      "Bad" = { permissions = ["Microsoft.XDR/SecOps/read"] }
+    }
+  }
+
+  expect_failures = [var.role_definitions]
+}

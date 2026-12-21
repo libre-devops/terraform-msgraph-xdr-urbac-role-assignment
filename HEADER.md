@@ -1,0 +1,197 @@
+<!--
+  Keep the title and badges OUTSIDE the centered <div>: the Terraform Registry's markdown renderer
+  does not parse markdown inside an HTML block, so a # heading or [![badge]] in the div renders as
+  literal text on the registry. Only the logo (HTML) goes in the div.
+-->
+<div align="center">
+  <a href="https://libredevops.org">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://libredevops.org/assets/libre-devops-white.png">
+      <img alt="Libre DevOps" src="https://libredevops.org/assets/libre-devops-black.png" width="300">
+    </picture>
+  </a>
+</div>
+
+# Terraform MSGraph XDR URBAC Role Assignment
+
+Microsoft Defender XDR **Unified RBAC as code**: custom roles and the assignments that give them to
+groups over chosen data sources and scopes, through the Microsoft Graph beta
+[`roleManagement/defender`](https://learn.microsoft.com/en-us/graph/api/resources/rolemanagement?view=graph-rest-beta)
+API with the [Microsoft/msgraph](https://registry.terraform.io/providers/Microsoft/msgraph/latest)
+provider.
+
+[![CI](https://github.com/libre-devops/terraform-msgraph-xdr-urbac-role-assignment/actions/workflows/ci.yml/badge.svg)](https://github.com/libre-devops/terraform-msgraph-xdr-urbac-role-assignment/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/libre-devops/terraform-msgraph-xdr-urbac-role-assignment?sort=semver&label=release)](https://github.com/libre-devops/terraform-msgraph-xdr-urbac-role-assignment/releases/latest)
+[![Terraform Registry](https://img.shields.io/badge/registry-libre--devops-7B42BC?logo=terraform&logoColor=white)](https://registry.terraform.io/namespaces/libre-devops)
+[![License](https://img.shields.io/github/license/libre-devops/terraform-msgraph-xdr-urbac-role-assignment)](./LICENSE)
+
+---
+
+## Overview
+
+Unified RBAC is how the Defender portal grants permissions across Defender for Endpoint, Identity,
+Office 365, Cloud Apps and Cloud. A custom role is a set of permissions; an assignment gives a role
+to users and groups over the data sources and scopes it names. This module does both, the same way
+[`role-assignment/azurerm`](https://registry.terraform.io/modules/libre-devops/role-assignment/azurerm/latest)
+does for Azure RBAC: define a role and assign it in one call, or assign roles made elsewhere by
+name or id.
+
+Unified RBAC has no conditions and no PIM, so a privileged guard is on by default instead. A role
+that can manage Authorization and settings (which includes granting roles) is privileged, and the
+plan fails if a privileged role goes to anything but groups, or over every data source. Pair the
+group with PIM for Groups, from
+[`group/azuread`](https://registry.terraform.io/modules/libre-devops/group/azuread/latest), and
+privileged access becomes just in time.
+
+## Usage
+
+```hcl
+module "xdr_urbac_role_assignment" {
+  source  = "libre-devops/xdr-urbac-role-assignment/msgraph"
+  version = "~> 5.0"
+
+  role_definitions = {
+    "SOC Tier 2" = {
+      description = "Investigate, respond and run basic live response."
+      permissions = [
+        "microsoft.xdr/secops/securitydata/alerts/manage",
+        "microsoft.xdr/secops/securitydata/response/manage",
+        "microsoft.xdr/secops/securitydata/liveresponse-basic/manage",
+        "microsoft.xdr/secops/rawdata/huntingschema/read",
+      ]
+    }
+  }
+
+  role_assignments = {
+    soc_tier2 = {
+      role_definition_keys = ["SOC Tier 2"]
+      principal_ids        = [module.groups.group_object_ids["sg-ldo-prd-urbac-soc-tier2"]]
+      data_sources         = ["Mde", "Mdi", "Mdo"]
+      scope_names          = ["Tier 1 servers"]
+    }
+    settings_admins = {
+      role_names    = ["Defender Settings Admin"]
+      principal_ids = [module.groups.group_object_ids["sg-ldo-prd-urbac-admins"]]
+      data_sources  = ["Mde", "Mdi"]
+    }
+  }
+}
+```
+
+An entry becomes one assignment per role, keyed `label|rN`, holding every principal and scope of
+the entry. The label names the assignment in the portal unless `display_name` is set.
+
+| Input | Graph |
+| ----- | ----- |
+| `role_definitions` | `POST`, `PATCH`, `DELETE` on `roleManagement/defender/roleDefinitions` |
+| `role_assignments` | `POST`, `PATCH`, `DELETE` on `roleManagement/defender/roleAssignments` |
+| `role_names` | `GET roleDefinitions?$filter=displayName eq '...'` at plan, for the id and the permissions |
+| `role_ids` | `GET roleDefinitions/{id}` at plan, for the permissions |
+| `scope_names` | `GET customAppScopes` at plan, sent as `/<type>/<id>` |
+| `data_sources` | `appScopeIds`: `Mde`, `Mdi`, `Mdo`, `Mda`, `Mdc`, `SecureScoreExternal` |
+| `all_data_sources` | `appScopeIds = ["/"]`: every data source, now and in future |
+| `principal_ids` | `POST directoryObjects/getByIds` at plan, for each principal's type |
+
+## The privileged guard
+
+A role is privileged when one of its permissions falls inside `privileged_permissions`, or is a
+wildcard that covers one. The default is `microsoft.xdr/configuration/*/manage`: managing
+Authorization and settings, which lets the holder create roles and grant them, so a privileged role
+can hand out itself and more. For a guarded assignment the plan fails when:
+
+- a principal is not a group. Assign a group and make membership eligible through PIM for Groups.
+- it covers `all_data_sources`, which would take in services added later without review.
+
+`constrain_privileged = false` on an entry lifts the guard, for a break-glass group for example;
+`true` applies it to any role. The `guarded_assignments` output lists what it checked.
+
+## What the plan refuses
+
+- a role with no permissions, one twice, or one that is not an action string (`microsoft.xdr/...`,
+  lower case)
+- an assignment with no role, a `role_definition_keys` entry not in `role_definitions`, or nowhere
+  to apply (no data source, scope or `all_data_sources`)
+- `all_data_sources` together with `data_sources`, `/` in `app_scope_ids`, or a data source Graph
+  does not list
+- a role name Graph does not have or two roles share, a role id Graph does not have, or a scope
+  name that matches no scope or more than one
+- a principal that is not in the directory, or is not a user or group
+- a privileged role to a principal that is not a group, or over every data source
+
+It warns, without failing, when an entry has no principals, a custom role uses a wildcard (which
+takes in permissions Microsoft adds later), or `check_principals = false` leaves the guard unable to
+see principal types.
+
+## Before you use it
+
+- **Beta, and not yet applied to a real tenant.** Defender's provider is only in Graph beta and may
+  change. The plan-time tests prove what the module sends; they cannot prove what Graph accepts.
+  Changes to a role or an assignment are sent as `PATCH`, which Graph lists for these objects but
+  does not yet document for Defender. Try it in a test tenant first, and open an issue with
+  anything Graph refuses.
+- **Licence.** Defender for Endpoint, Identity, Office 365 and Cloud Apps come with Microsoft
+  Defender XDR (Microsoft 365 E5 or equivalent). Defender for Cloud does not, which is why the
+  minimal example uses it.
+- **Run it as a service principal.** It needs Microsoft Graph `RoleManagement.ReadWrite.Defender`
+  and, for the principal check, `Directory.Read.All`. A user signed in to the Azure CLI cannot get
+  the Defender role permissions (Entra refuses with AADSTS65002, because the CLI's Graph permissions
+  are fixed by Microsoft), so sign the CLI in as the service principal, or use the ARM_* and OIDC
+  variables, as CI does. That identity can grant any Defender permission to anyone: treat its
+  pipeline and state as Tier 0.
+- **Turn Unified RBAC on per workload first**, in the Defender portal (System, Settings, Microsoft
+  Defender XDR, Permissions and roles). Graph cannot do it. Defender for Cloud and Exposure
+  Management use Unified RBAC from the start.
+- **Role names need not be unique.** Unified RBAC lets two roles share a display name, and roles
+  imported from the older Defender models often do. A `role_names` entry that matches more than one
+  role fails the plan; give that role by `role_ids`.
+- **Scopes are made in their workload**, device groups in Defender for Endpoint for example, and
+  read here by name.
+- **Entra roles still count.** Security Administrator, Security Operator and Security Reader keep
+  their Defender access with Unified RBAC on, so finish a move to Unified RBAC by taking those away
+  or making them eligible only, with
+  [`role-assignment/azuread`](https://registry.terraform.io/modules/libre-devops/role-assignment/azuread/latest).
+- **Permission strings.** Graph has no list of them. The portal's role editor shows the permissions
+  by name; the strings follow `microsoft.xdr/<group>/<area>/<permission>/<read|manage>`, and the
+  [Graph reference](https://learn.microsoft.com/en-us/graph/api/rbacapplication-list-roledefinitions?view=graph-rest-beta)
+  gives examples.
+
+## Examples
+
+- [`examples/minimal`](./examples/minimal): one custom role, assigned over Defender for Cloud to a
+  new, empty group.
+- [`examples/complete`](./examples/complete): a tiered SOC: three roles, a group per tier, the
+  privileged admin role assigned by id in a second call, and PIM for Groups on the admin group.
+
+## Developing
+
+Local work needs **PowerShell 7+** and **[`just`](https://github.com/casey/just)**, because the recipes
+wrap the [LibreDevOpsHelpers](https://www.powershellgallery.com/packages/LibreDevOpsHelpers)
+PowerShell module (the same engine the `libre-devops/terraform-azure` action runs in CI). Install
+just with `brew install just`, or `uv tool add rust-just` then `uv run just <recipe>`.
+
+Run `just` to list recipes: `just update-ldo-pwsh` (install or force-update LibreDevOpsHelpers from
+PSGallery), `just validate`, `just scan` (Trivy only), `just pwsh-analyze` (PSScriptAnalyzer only),
+`just schema-coverage` (every provider argument and block exposed; needs uv), `just plan`,
+`just apply`, `just destroy`, `just e2e`, `just test`, and `just docs`. Releasing is also `just`:
+`just increment-release [patch|minor|major]` bumps, tags, and publishes a GitHub release, and the
+Terraform Registry picks up the tag.
+
+## Security scan exceptions
+
+This module is scanned with [Trivy](https://github.com/aquasecurity/trivy); HIGH and CRITICAL
+findings fail the build. Any waiver is a deliberate, reviewed decision, never a way to quiet a
+finding that should be fixed. Waivers live in [`.trivyignore.yaml`](./.trivyignore.yaml) (the
+machine-applied source of truth, passed to Trivy with `--ignorefile`) and are mirrored in the table
+below so the reason is auditable.
+
+| Trivy ID | Resource | Finding | Justification |
+|----------|----------|---------|---------------|
+| _None_   |          |         |               |
+
+To add an exception: add an entry to `.trivyignore.yaml` (`id`, optional `paths` to scope it, and a
+`statement` recording why), then add a matching row here. Both the file and this table are reviewed
+in the pull request.
+
+## Reference
+
+The Requirements, Providers, Inputs, Outputs, and Resources below are generated by `terraform-docs`.
