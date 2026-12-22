@@ -33,7 +33,7 @@ check "guard_sees_principal_types" {
 check "custom_roles_use_known_permissions" {
   assert {
     condition     = alltrue([for ps in values(local.unknown_permissions) : length(ps) == 0])
-    error_message = "These permissions are not among those Graph is known to accept, so check the spelling before you apply: ${join("; ", [for name, ps in local.unknown_permissions : "${name}: ${join(", ", ps)}" if length(ps) > 0])}."
+    error_message = "These permissions are not among those Graph is known to accept, so check the spelling, and list the ones you have confirmed in additional_known_permissions: ${join("; ", [for name, ps in local.unknown_permissions : "${name}: ${join(", ", ps)}" if length(ps) > 0])}."
   }
 }
 

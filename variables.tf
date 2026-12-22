@@ -1,3 +1,19 @@
+variable "additional_known_permissions" {
+  description = <<DESC
+Permissions to treat as known, on top of the list in permissions.tf, for ones you have confirmed in
+your tenant. They no longer draw the warning about unknown permissions. One that Graph refuses still
+fails the plan, and one that Graph drops still warns.
+DESC
+  type        = list(string)
+  default     = []
+  nullable    = false
+
+  validation {
+    condition     = alltrue([for p in var.additional_known_permissions : can(regex("^microsoft\\.xdr(/[a-z0-9*._-]+)+$", p))])
+    error_message = "Each additional_known_permissions entry must be an action string such as microsoft.xdr/secops/securitydata/alerts/manage: lower case, starting microsoft.xdr/."
+  }
+}
+
 variable "api_version" {
   description = <<DESC
 Microsoft Graph API version for every call. Defender Unified RBAC is beta only, so the default is

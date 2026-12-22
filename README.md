@@ -208,8 +208,9 @@ not in the known list, in the editor and in CI:
   [`role-assignment/azuread`](https://registry.terraform.io/modules/libre-devops/role-assignment/azuread/latest).
 - **Permission strings.** Graph has no list of them, and the portal's role editor shows them only by
   name. [`permissions.tf`](./permissions.tf) lists 45 that Graph takes and keeps, and the schema has
-  the same 45. The module only warns about one that is missing, but the schema refuses it, so add a
-  newer permission to your copy of the schema.
+  the same 45. For a newer one you have confirmed, set
+  `additional_known_permissions`, or the module warns, and add it to your copy of the schema, which
+  refuses it.
 
 ## What the beta API does
 
@@ -312,6 +313,7 @@ No modules.
 
 | Name | Description | Type | Default | Required |
 | ---- | ----------- | ---- | ------- | :------: |
+| <a name="input_additional_known_permissions"></a> [additional\_known\_permissions](#input\_additional\_known\_permissions) | Permissions to treat as known, on top of the list in permissions.tf, for ones you have confirmed in<br/>your tenant. They no longer draw the warning about unknown permissions. One that Graph refuses still<br/>fails the plan, and one that Graph drops still warns. | `list(string)` | `[]` | no |
 | <a name="input_api_version"></a> [api\_version](#input\_api\_version) | Microsoft Graph API version for every call. Defender Unified RBAC is beta only, so the default is<br/>beta; move to v1.0 when Microsoft promotes the API. | `string` | `"beta"` | no |
 | <a name="input_check_principals"></a> [check\_principals](#input\_check\_principals) | Look up every principal with directoryObjects/getByIds before assigning, so an id that does not<br/>exist, or is not a user or group, fails the plan with its name. The privileged guard uses the same<br/>lookup to see that a privileged role goes only to groups. Needs Directory.Read.All. Set false to<br/>skip the lookup; the guard then checks data sources only. | `bool` | `true` | no |
 | <a name="input_privileged_permissions"></a> [privileged\_permissions](#input\_privileged\_permissions) | The Unified RBAC permissions that make a role privileged, as action strings. A `*` matches any run<br/>of characters, slashes included. A role is privileged when one of its permissions falls inside one<br/>of these, or is a wildcard that covers one of these. The default covers managing Authorization and<br/>settings, which lets the holder create roles and grant them, so a privileged role can hand out<br/>itself and more. Extend it to treat more permissions as privileged. | `list(string)` | <pre>[<br/>  "microsoft.xdr/configuration/*/manage"<br/>]</pre> | no |

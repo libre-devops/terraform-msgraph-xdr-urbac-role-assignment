@@ -84,7 +84,7 @@ locals {
   }
   unknown_permissions = {
     for name, ps in local.sent_permissions : name => [
-      for p in ps : p if !contains(concat(local.known_permissions, local.dropped_permissions, local.refused_permissions), p)
+      for p in ps : p if !contains(concat(local.known_permissions, var.additional_known_permissions, local.dropped_permissions, local.refused_permissions), p)
     ]
   }
 }

@@ -208,8 +208,9 @@ not in the known list, in the editor and in CI:
   [`role-assignment/azuread`](https://registry.terraform.io/modules/libre-devops/role-assignment/azuread/latest).
 - **Permission strings.** Graph has no list of them, and the portal's role editor shows them only by
   name. [`permissions.tf`](./permissions.tf) lists 45 that Graph takes and keeps, and the schema has
-  the same 45. The module only warns about one that is missing, but the schema refuses it, so add a
-  newer permission to your copy of the schema.
+  the same 45. For a newer one you have confirmed, set
+  `additional_known_permissions`, or the module warns, and add it to your copy of the schema, which
+  refuses it.
 
 ## What the beta API does
 

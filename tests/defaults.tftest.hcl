@@ -523,6 +523,35 @@ run "warns_on_unknown_permissions" {
   expect_failures = [check.custom_roles_use_known_permissions]
 }
 
+run "takes_permissions_the_caller_has_confirmed" {
+  command = plan
+
+  variables {
+    role_definitions = {
+      "Newer" = { permissions = ["microsoft.xdr/secops/securitydata/newer/manage"] }
+    }
+    additional_known_permissions = ["microsoft.xdr/secops/securitydata/newer/manage"]
+  }
+
+  assert {
+    condition     = length(local.unknown_permissions["Newer"]) == 0
+    error_message = "A permission the caller has confirmed should draw no warning."
+  }
+}
+
+run "still_refuses_what_graph_refuses" {
+  command = plan
+
+  variables {
+    role_definitions = {
+      "Posture" = { permissions = ["microsoft.xdr/securityposture/read"] }
+    }
+    additional_known_permissions = ["microsoft.xdr/securityposture/read"]
+  }
+
+  expect_failures = [var.role_definitions]
+}
+
 run "sends_the_names_graph_stores" {
   command = plan
 
