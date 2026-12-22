@@ -232,8 +232,8 @@ Each is a fault or a gap in Graph beta, and may be fixed without notice.
 | `microsoft.xdr/configuration/security/read` | `microsoft.xdr/configuration/security/core/read` |
 | `microsoft.xdr/secops/securitydata/read` | `microsoft.xdr/secops/securitydata/basics/read` |
 
-Not tried on a live tenant yet: `role_names`, `role_ids`, `scope_names`, `SecureScoreExternal`, and
-PIM for Groups in the complete example.
+Not tried on a live tenant yet: `scope_names`, `app_scope_ids`, `all_data_sources` and, in the
+complete example, PIM for Groups.
 
 ## Examples
 
