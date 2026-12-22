@@ -128,7 +128,7 @@ the entry. The label names the assignment in the portal unless `display_name` is
 | Input | Graph |
 | ----- | ----- |
 | `role_definitions` | `POST`, `PATCH`, `DELETE` on `roleManagement/defender/roleDefinitions` |
-| `role_assignments` | `POST`, `PATCH`, `DELETE` on `roleManagement/defender/roleAssignments` |
+| `role_assignments` | `POST`, `DELETE` on `roleManagement/defender/roleAssignments`; a change makes the new assignment, then deletes the old |
 | `role_names` | `GET roleDefinitions?$filter=displayName eq '...'` at plan, for the id and the permissions |
 | `role_ids` | `GET roleDefinitions/{id}` at plan, for the permissions |
 | `scope_names` | `GET customAppScopes` at plan, sent as `/<type>/<id>` |

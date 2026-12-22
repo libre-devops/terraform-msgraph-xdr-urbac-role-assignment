@@ -128,7 +128,7 @@ the entry. The label names the assignment in the portal unless `display_name` is
 | Input | Graph |
 | ----- | ----- |
 | `role_definitions` | `POST`, `PATCH`, `DELETE` on `roleManagement/defender/roleDefinitions` |
-| `role_assignments` | `POST`, `PATCH`, `DELETE` on `roleManagement/defender/roleAssignments` |
+| `role_assignments` | `POST`, `DELETE` on `roleManagement/defender/roleAssignments`; a change makes the new assignment, then deletes the old |
 | `role_names` | `GET roleDefinitions?$filter=displayName eq '...'` at plan, for the id and the permissions |
 | `role_ids` | `GET roleDefinitions/{id}` at plan, for the permissions |
 | `scope_names` | `GET customAppScopes` at plan, sent as `/<type>/<id>` |
@@ -271,6 +271,7 @@ The Requirements, Providers, Inputs, Outputs, and Resources below are generated 
 | Name | Version |
 | ---- | ------- |
 | <a name="provider_msgraph"></a> [msgraph](#provider\_msgraph) | >= 0.6.0, < 1.0.0 |
+| <a name="provider_terraform"></a> [terraform](#provider\_terraform) | n/a |
 
 ## Modules
 
@@ -282,6 +283,7 @@ No modules.
 | ---- | ---- |
 | [msgraph_resource.role_assignment](https://registry.terraform.io/providers/Microsoft/msgraph/latest/docs/resources/resource) | resource |
 | [msgraph_resource.role_definition](https://registry.terraform.io/providers/Microsoft/msgraph/latest/docs/resources/resource) | resource |
+| [terraform_data.role_assignment_body](https://registry.terraform.io/providers/hashicorp/terraform/latest/docs/resources/data) | resource |
 | [msgraph_resource.custom_app_scopes](https://registry.terraform.io/providers/Microsoft/msgraph/latest/docs/data-sources/resource) | data source |
 | [msgraph_resource.role_by_id](https://registry.terraform.io/providers/Microsoft/msgraph/latest/docs/data-sources/resource) | data source |
 | [msgraph_resource.role_by_name](https://registry.terraform.io/providers/Microsoft/msgraph/latest/docs/data-sources/resource) | data source |

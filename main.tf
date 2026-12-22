@@ -126,18 +126,20 @@ data "msgraph_resource_action" "principals" {
   }
 }
 
+# Graph changes an assignment only when sent the whole of it, and the provider's PATCH sends just what
+# changed. So a changed assignment is replaced, the new one made before the old one goes.
+resource "terraform_data" "role_assignment_body" {
+  for_each = local.assignments
+
+  input = local.assignment_bodies[each.key]
+}
+
 resource "msgraph_resource" "role_assignment" {
   for_each = local.assignments
 
   url         = local.assignments_url
   api_version = var.api_version
-  body = {
-    "@odata.type"    = "#microsoft.graph.unifiedRoleAssignmentMultiple"
-    displayName      = local.display_names[each.key]
-    roleDefinitionId = local.role_definition_ids[each.key]
-    principalIds     = sort(each.value.principal_ids)
-    appScopeIds      = local.app_scope_ids[each.key]
-  }
+  body        = local.assignment_bodies[each.key]
 
   update_method           = "PATCH"
   ignore_missing_property = true
@@ -152,6 +154,9 @@ resource "msgraph_resource" "role_assignment" {
   }
 
   lifecycle {
+    create_before_destroy = true
+    replace_triggered_by  = [terraform_data.role_assignment_body[each.key]]
+
     precondition {
       condition     = !var.check_principals || length(local.missing_principals[each.key]) == 0
       error_message = "role_assignments \"${each.value.label}\" names principals that are not in the directory: ${join(", ", local.missing_principals[each.key])}."

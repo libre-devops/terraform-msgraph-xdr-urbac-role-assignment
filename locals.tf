@@ -102,6 +102,16 @@ locals {
     )))
   }
 
+  # Without @odata.type, which Graph's Defender provider refuses here although its reference shows it.
+  assignment_bodies = {
+    for k, c in local.assignments : k => {
+      displayName      = local.display_names[k]
+      roleDefinitionId = local.role_definition_ids[k]
+      principalIds     = sort(c.principal_ids)
+      appScopeIds      = local.app_scope_ids[k]
+    }
+  }
+
   # Principal types from directoryObjects/getByIds, as user, group, servicePrincipal and so on.
   principal_ids  = distinct(flatten([for a in values(var.role_assignments) : a.principal_ids]))
   any_principals = anytrue([for a in values(var.role_assignments) : length(a.principal_ids) > 0])

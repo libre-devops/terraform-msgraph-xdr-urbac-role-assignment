@@ -130,6 +130,11 @@ run "defines_and_assigns" {
   }
 
   assert {
+    condition     = sort(keys(msgraph_resource.role_assignment["soc|r0"].body)) == tolist(["appScopeIds", "displayName", "principalIds", "roleDefinitionId"])
+    error_message = "An assignment should carry these four and no @odata.type or description, which Graph refuses."
+  }
+
+  assert {
     condition     = msgraph_resource.role_assignment["soc|r0"].body.displayName == "soc" && msgraph_resource.role_assignment["soc|r0"].body.appScopeIds == tolist(["Mde", "Mdi"])
     error_message = "A one-role entry should be named by its label, with its data sources sorted."
   }
