@@ -1,7 +1,7 @@
 data "azuread_client_config" "current" {}
 
 locals {
-  name = "${var.short}-${terraform.workspace}"
+  urbac = yamldecode(file("${path.module}/urbac/posture.yaml"))
 }
 
 # The group that holds the role. Members are left to you: add people, or make them eligible through
@@ -11,29 +11,20 @@ module "groups" {
   version = "~> 4.1"
 
   groups = {
-    "sg-${local.name}-urbac-posture" = {
-      description = "Reads Defender security posture."
-      owners      = [data.azuread_client_config.current.object_id]
-    }
+    for name, group in local.urbac.groups : name => merge(group, { owners = [data.azuread_client_config.current.object_id] })
   }
 }
 
-# One custom role, assigned to the group over Defender for Cloud.
+# The YAML uses the module's input names, so it passes straight in. Only the ids of the groups made
+# above are added.
 module "xdr_urbac_role_assignment" {
   source = "../.."
 
-  role_definitions = {
-    "${local.name} Posture Reader" = {
-      description = "Reads vulnerability management data."
-      permissions = ["microsoft.xdr/securityposture/posturemanagement/vulnerabilitymanagement/read"]
-    }
-  }
+  role_definitions = local.urbac.role_definitions
 
   role_assignments = {
-    posture_readers = {
-      role_definition_keys = ["${local.name} Posture Reader"]
-      principal_ids        = [module.groups.group_object_ids["sg-${local.name}-urbac-posture"]]
-      data_sources         = ["Mdc"]
-    }
+    for label, assignment in local.urbac.role_assignments : label => merge(assignment, {
+      principal_ids = [for name in assignment.groups : module.groups.group_object_ids[name]]
+    })
   }
 }

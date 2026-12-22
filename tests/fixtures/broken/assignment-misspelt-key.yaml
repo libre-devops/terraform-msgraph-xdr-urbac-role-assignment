@@ -1,0 +1,6 @@
+role_assignments:
+  soc:
+    role_definition_keys: [SOC]
+    groups: [soc]
+    data_source: [Mde]
+    data_sources: [Mde]

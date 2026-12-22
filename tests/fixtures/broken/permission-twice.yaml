@@ -1,0 +1,5 @@
+role_definitions:
+  SOC:
+    permissions:
+      - microsoft.xdr/secops/securitydata/alerts/manage
+      - microsoft.xdr/secops/securitydata/alerts/manage

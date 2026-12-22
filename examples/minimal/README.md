@@ -14,8 +14,8 @@
 
 # Minimal example
 
-One custom role that reads vulnerability management data, assigned over Defender for Cloud to a new security
-group. The group starts empty, so nobody gains access until you add members. Defender for Cloud
+One YAML file, [`urbac/posture.yaml`](./urbac/posture.yaml), read with `yamldecode`: a custom role
+that reads vulnerability management data, assigned over Defender for Cloud to a new security group. The group starts empty, so nobody gains access until you add members. Defender for Cloud
 uses Unified RBAC from the start, so this applies in a tenant that has not turned it on for other
 workloads. Runs as a service principal with Microsoft Graph `RoleManagement.ReadWrite.Defender`,
 `Directory.Read.All` and `Group.ReadWrite.All`. Destroying it removes the assignment, the role and
@@ -26,11 +26,34 @@ the group.
 <!-- BEGIN_TF_DOCS -->
 ## Example configuration
 
+`urbac/posture.yaml`
+
+```yaml
+# yaml-language-server: $schema=../../../schema/urbac.schema.json
+groups:
+  sg-ldo-dev-urbac-posture:
+    description: Reads Defender security posture.
+
+role_definitions:
+  LDO Posture Reader:
+    description: Reads vulnerability management data.
+    permissions:
+      - microsoft.xdr/securityposture/posturemanagement/vulnerabilitymanagement/read
+
+role_assignments:
+  posture_readers:
+    role_definition_keys: [LDO Posture Reader]
+    groups: [sg-ldo-dev-urbac-posture]
+    data_sources: [Mdc]
+```
+
+`main.tf`
+
 ```hcl
 data "azuread_client_config" "current" {}
 
 locals {
-  name = "${var.short}-${terraform.workspace}"
+  urbac = yamldecode(file("${path.module}/urbac/posture.yaml"))
 }
 
 # The group that holds the role. Members are left to you: add people, or make them eligible through
@@ -40,30 +63,21 @@ module "groups" {
   version = "~> 4.1"
 
   groups = {
-    "sg-${local.name}-urbac-posture" = {
-      description = "Reads Defender security posture."
-      owners      = [data.azuread_client_config.current.object_id]
-    }
+    for name, group in local.urbac.groups : name => merge(group, { owners = [data.azuread_client_config.current.object_id] })
   }
 }
 
-# One custom role, assigned to the group over Defender for Cloud.
+# The YAML uses the module's input names, so it passes straight in. Only the ids of the groups made
+# above are added.
 module "xdr_urbac_role_assignment" {
   source = "../.."
 
-  role_definitions = {
-    "${local.name} Posture Reader" = {
-      description = "Reads vulnerability management data."
-      permissions = ["microsoft.xdr/securityposture/posturemanagement/vulnerabilitymanagement/read"]
-    }
-  }
+  role_definitions = local.urbac.role_definitions
 
   role_assignments = {
-    posture_readers = {
-      role_definition_keys = ["${local.name} Posture Reader"]
-      principal_ids        = [module.groups.group_object_ids["sg-${local.name}-urbac-posture"]]
-      data_sources         = ["Mdc"]
-    }
+    for label, assignment in local.urbac.role_assignments : label => merge(assignment, {
+      principal_ids = [for name in assignment.groups : module.groups.group_object_ids[name]]
+    })
   }
 }
 ```
@@ -97,9 +111,7 @@ module "xdr_urbac_role_assignment" {
 
 ## Inputs
 
-| Name | Description | Type | Default | Required |
-| ---- | ----------- | ---- | ------- | :------: |
-| <a name="input_short"></a> [short](#input\_short) | Short product code used in names. | `string` | `"ldo"` | no |
+No inputs.
 
 ## Outputs
 

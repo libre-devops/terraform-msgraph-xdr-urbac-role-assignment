@@ -1,0 +1,4 @@
+role_assignments:
+  soc:
+    groups: [soc]
+    data_sources: [Mde]

@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=../../../schema/urbac.schema.json
+groups:
+  sg-ldo-dev-urbac-admins:
+    description: Defender settings admins. Membership is eligible only, through PIM for Groups.
+    pim:
+      # Object ids of the users who can activate membership. Left empty, nobody holds the role.
+      eligible_user_ids: []
+      eligible_for: P180D
+      activation_maximum: PT4H
+
+role_definitions:
+  LDO Defender Settings Admin:
+    description: Read and manage core security settings.
+    permissions:
+      - microsoft.xdr/configuration/security/read
+      - microsoft.xdr/configuration/security/manage
+
+role_assignments:
+  defender_admins:
+    role_definition_keys: [LDO Defender Settings Admin]
+    groups: [sg-ldo-dev-urbac-admins]
+    data_sources: [Mde, Mdi, Mdo, Mda]
+    constrain_privileged: true

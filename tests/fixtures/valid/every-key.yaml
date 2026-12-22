@@ -1,0 +1,30 @@
+# Every key the schema has.
+groups:
+  soc:
+    description: The SOC.
+    pim:
+      eligible_user_ids: ["22222222-2222-2222-2222-222222222222"]
+      eligible_for: P90D
+      activation_maximum: PT8H
+
+role_definitions:
+  SOC:
+    description: Triage alerts.
+    permissions: [microsoft.xdr/secops/securitydata/alerts/manage]
+
+role_assignments:
+  by_key:
+    role_definition_keys: [SOC]
+    groups: [soc]
+    data_sources: [Mde, Mdi, Mdo, Mda, Mdc, SecureScoreExternal]
+    scope_names: [Tier 0 servers]
+    display_name: SOC over everything named
+    constrain_privileged: false
+  by_name:
+    role_names: [Existing Role]
+    principal_ids: ["11111111-1111-1111-1111-111111111111"]
+    app_scope_ids: [/DeviceGroups/00567]
+  by_id:
+    role_ids: [bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb]
+    principal_ids: ["11111111-1111-1111-1111-111111111111"]
+    all_data_sources: true

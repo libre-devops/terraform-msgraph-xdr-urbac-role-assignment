@@ -518,17 +518,18 @@ run "warns_on_unknown_permissions" {
   expect_failures = [check.custom_roles_use_known_permissions]
 }
 
-# The examples run against a real tenant in CI, so every permission in them has to be a known one.
-run "examples_use_known_permissions" {
+# The schema and the module keep the same facts, so a YAML file that passes one passes the other.
+run "schema_agrees_with_the_module" {
   command = plan
 
+  variables {
+    role_definitions = {}
+    role_assignments = {}
+  }
+
   assert {
-    condition = alltrue(flatten([
-      for e in ["minimal", "complete"] : [
-        for p in regexall("\"(microsoft\\.xdr/[^\"]+)\"", file("examples/${e}/main.tf")) : contains(local.known_permissions, p[0])
-      ]
-    ]))
-    error_message = "An example uses a permission that is not in known_permissions in permissions.tf."
+    condition     = toset(jsondecode(file("schema/urbac.schema.json"))["$defs"].permission.enum) == toset(local.known_permissions)
+    error_message = "The permission list in schema/urbac.schema.json and known_permissions in permissions.tf must match."
   }
 
   assert {

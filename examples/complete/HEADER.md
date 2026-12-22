@@ -14,15 +14,17 @@
 
 # Complete example
 
-A tiered SOC on Unified RBAC: three custom roles (SOC tier 1, SOC tier 2 and a Defender settings
-admin), a security group for each, and an assignment per tier over the data sources you pick.
+A tiered SOC on Unified RBAC, written in YAML with a file per tier in [`urbac/`](./urbac). Each file
+holds a security group, a custom role and the assignment that joins them, so adding a tier is adding
+a file. Terraform reads the folder with `yamldecode` and passes it to the module; the same key in two
+files fails the plan.
 
-The admin role is privileged, since it manages settings, so it is assigned in a second call by
-role id, the way a team that does not own the roles would, and the guard checks it goes to a group.
-Set `admin_user_ids` and those users become eligible for the admin group through PIM for Groups,
-activating for at most four hours with MFA and a reason. Left empty, nobody holds the admin role.
+The settings admin role is privileged, since it manages settings, so the guard checks it goes to a
+group. List users under `pim` in `settings-admins.yaml` and they become eligible for that group
+through PIM for Groups, activating for at most four hours with MFA and a reason. Left empty, nobody
+holds the role.
 
-The groups start empty, so nobody gains access until you add members. Every data source in
+The groups start empty, so nobody gains access until you add members. Every service in
 `data_sources` must use Unified RBAC in the tenant (Settings, Microsoft Defender XDR, Permissions
 and roles). Runs as a service principal with Microsoft Graph `RoleManagement.ReadWrite.Defender`,
 `Directory.Read.All` and `Group.ReadWrite.All`; PIM for Groups also needs

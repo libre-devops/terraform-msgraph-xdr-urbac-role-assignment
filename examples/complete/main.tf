@@ -1,117 +1,80 @@
 data "azuread_client_config" "current" {}
 
 locals {
-  name   = "${var.short}-${terraform.workspace}"
-  admins = "sg-${local.name}-urbac-admins"
+  files = [for f in fileset("${path.module}/urbac", "**/*.yaml") : yamldecode(file("${path.module}/urbac/${f}"))]
 
-  groups = {
-    "sg-${local.name}-urbac-soc-tier1" = "SOC tier 1: triage alerts."
-    "sg-${local.name}-urbac-soc-tier2" = "SOC tier 2: investigate and respond."
-    (local.admins)                     = "Defender settings admins. Membership is eligible only, through PIM for Groups."
+  # Every file's groups, roles and assignments, gathered into one map of each. The same key in two
+  # files fails the plan, where merge() would quietly keep the last.
+  urbac = {
+    for section in ["groups", "role_definitions", "role_assignments"] : section => {
+      for entry in flatten([
+        for f in local.files : [for key, value in try(f[section], {}) : { key = key, value = value }]
+      ]) : entry.key => entry.value
+    }
   }
+
+  pim = { for name, group in local.urbac.groups : name => group.pim if length(try(group.pim.eligible_user_ids, [])) > 0 }
 }
 
-# One group per tier. They start empty: add analysts to the tier groups, and make admins eligible
-# for the admin group with admin_user_ids.
+# The groups start empty: add analysts to the tier groups, and list eligible admins under pim.
 module "groups" {
   source  = "libre-devops/group/azuread"
   version = "~> 4.1"
 
   groups = {
-    for name, description in local.groups : name => {
-      description = description
+    for name, group in local.urbac.groups : name => {
+      description = group.description
       owners      = [data.azuread_client_config.current.object_id]
     }
   }
 }
 
-# Admins activate membership of the admin group just in time, with MFA and a reason, for at most
-# four hours. Unified RBAC has no PIM of its own, so this is where it comes from.
+# Eligible users activate membership just in time, with MFA and a reason. Unified RBAC has no PIM
+# of its own, so this is where it comes from.
 module "pim" {
   source  = "libre-devops/group/azuread"
   version = "~> 4.1"
 
-  eligible_group_assignments = {
-    for user in var.admin_user_ids : "admin-${user}" => {
-      group_id        = module.groups.group_object_ids[local.admins]
-      principal_id    = user
-      assignment_type = "member"
-      duration        = "P180D"
-      justification   = "Eligible for Defender settings administration."
+  eligible_group_assignments = merge([
+    for name, pim in local.pim : {
+      for user in pim.eligible_user_ids : "${name}-${user}" => {
+        group_id        = module.groups.group_object_ids[name]
+        principal_id    = user
+        assignment_type = "member"
+        duration        = pim.eligible_for
+        justification   = "Eligible for ${name}."
+      }
     }
-  }
+  ]...)
 
   role_management_policies = {
-    for k, v in {
-      admins = {
-        group_id = module.groups.group_object_ids[local.admins]
-        role_id  = "member"
-        activation_rules = {
-          maximum_duration                   = "PT4H"
-          require_justification              = true
-          require_multifactor_authentication = true
-        }
-        eligible_assignment_rules = { expiration_required = true, expire_after = "P180D" }
-        active_assignment_rules   = { expiration_required = true, expire_after = "P15D" }
+    for name, pim in local.pim : name => {
+      group_id = module.groups.group_object_ids[name]
+      role_id  = "member"
+      activation_rules = {
+        maximum_duration                   = pim.activation_maximum
+        require_justification              = true
+        require_multifactor_authentication = true
       }
-    } : k => v if length(var.admin_user_ids) > 0
+      eligible_assignment_rules = { expiration_required = true, expire_after = pim.eligible_for }
+      active_assignment_rules   = { expiration_required = true, expire_after = "P15D" }
+    }
   }
 }
 
-# The roles, defined once, with the two SOC tiers assigned in the same call.
+# The YAML uses the module's input names, so it passes straight in. Only the ids of the groups made
+# above are added.
 module "xdr_urbac_role_assignment" {
   source = "../.."
 
-  role_definitions = {
-    "${local.name} SOC Tier 1" = {
-      description = "Triage alerts and read hunting data."
-      permissions = [
-        "microsoft.xdr/secops/securitydata/alerts/manage",
-        "microsoft.xdr/secops/rawdata/huntingschema/read",
-      ]
-    }
-    "${local.name} SOC Tier 2" = {
-      description = "Investigate, respond and run basic live response."
-      permissions = [
-        "microsoft.xdr/secops/securitydata/alerts/manage",
-        "microsoft.xdr/secops/securitydata/response/manage",
-        "microsoft.xdr/secops/securitydata/liveresponse-basic/manage",
-        "microsoft.xdr/secops/rawdata/huntingschema/read",
-      ]
-    }
-    "${local.name} Defender Settings Admin" = {
-      description = "Read and manage core security settings."
-      permissions = [
-        "microsoft.xdr/configuration/security/read",
-        "microsoft.xdr/configuration/security/manage",
-      ]
-    }
-  }
+  role_definitions = local.urbac.role_definitions
 
   role_assignments = {
-    soc_tier1 = {
-      role_definition_keys = ["${local.name} SOC Tier 1"]
-      principal_ids        = [module.groups.group_object_ids["sg-${local.name}-urbac-soc-tier1"]]
-      data_sources         = var.data_sources
-    }
-    soc_tier2 = {
-      role_definition_keys = ["${local.name} SOC Tier 2"]
-      principal_ids        = [module.groups.group_object_ids["sg-${local.name}-urbac-soc-tier2"]]
-      data_sources         = var.data_sources
-    }
-  }
-}
-
-# The privileged role, assigned by id in a second call, as a team that does not own the roles would.
-# The guard checks it goes to a group and names its data sources.
-module "xdr_urbac_admins" {
-  source = "../.."
-
-  role_assignments = {
-    defender_admins = {
-      role_ids      = [module.xdr_urbac_role_assignment.role_definition_ids["${local.name} Defender Settings Admin"]]
-      principal_ids = [module.groups.group_object_ids[local.admins]]
-      data_sources  = var.data_sources
-    }
+    for label, assignment in local.urbac.role_assignments : label => merge(assignment, {
+      principal_ids = concat(
+        [for name in try(assignment.groups, []) : module.groups.group_object_ids[name]],
+        try(assignment.principal_ids, []),
+      )
+    })
   }
 }

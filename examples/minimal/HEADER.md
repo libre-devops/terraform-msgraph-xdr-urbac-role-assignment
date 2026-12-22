@@ -14,8 +14,8 @@
 
 # Minimal example
 
-One custom role that reads vulnerability management data, assigned over Defender for Cloud to a new security
-group. The group starts empty, so nobody gains access until you add members. Defender for Cloud
+One YAML file, [`urbac/posture.yaml`](./urbac/posture.yaml), read with `yamldecode`: a custom role
+that reads vulnerability management data, assigned over Defender for Cloud to a new security group. The group starts empty, so nobody gains access until you add members. Defender for Cloud
 uses Unified RBAC from the start, so this applies in a tenant that has not turned it on for other
 workloads. Runs as a service principal with Microsoft Graph `RoleManagement.ReadWrite.Defender`,
 `Directory.Read.All` and `Group.ReadWrite.All`. Destroying it removes the assignment, the role and

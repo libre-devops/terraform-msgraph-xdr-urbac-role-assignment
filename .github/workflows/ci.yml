@@ -34,6 +34,31 @@ jobs:
       - name: Scan every commit
         run: '"$RUNNER_TEMP/gitleaks" git --config .gitleaks.toml --redact --verbose .'
 
+  # The YAML the examples pass to the module, checked as a deployment's would be: it fits
+  # schema/urbac.schema.json and reads in Terraform as meant (with ldo and with LibreDevOpsHelpers,
+  # side by side), and files broken on purpose are refused. On Windows too.
+  yaml:
+    name: YAML files (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Install just and LibreDevOpsHelpers
+        shell: pwsh
+        run: |
+          uv tool install rust-just==1.59.0
+          Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
+          Install-Module LibreDevOpsHelpers -RequiredVersion 3.4.1 -Force -Scope CurrentUser
+      - name: Check the YAML files
+        run: just yaml
+
   validate:
     name: Validate (analyzer, fmt, validate, test, schema coverage, tflint, trivy)
     runs-on: ubuntu-latest
@@ -83,8 +108,7 @@ jobs:
           floor="$(sed -n 's/^ *version *= *">= *\([0-9][0-9.]*\),.*/\1/p' terraform.tf | head -n 1)"
           test -n "${floor}"
           work="$(mktemp -d)"
-          cp ./*.tf "${work}/"
-          cp -r tests "${work}/tests"
+          git archive HEAD | tar -x -C "${work}"
           printf 'terraform {\n  required_providers {\n    msgraph = {\n      source  = "Microsoft/msgraph"\n      version = "= %s"\n    }\n  }\n}\n' "${floor}" > "${work}/floor_override.tf"
           terraform -chdir="${work}" init -backend=false -input=false >/dev/null
           terraform -chdir="${work}" version

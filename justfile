@@ -87,6 +87,37 @@ test:
     terraform init -backend=false -input=false | Out-Null
     terraform test
 
+# Check the YAML files as CI does: the examples and the valid fixtures fit the schema and read in
+# Terraform as meant, and every broken fixture is refused, by ldo and by LibreDevOpsHelpers side by
+# side. Needs uv and LibreDevOpsHelpers 3.4.1 or later (just update-ldo-pwsh). The extension lets
+# Windows PowerShell run the script file just writes.
+[extension(".ps1")]
+yaml:
+    #!/usr/bin/env pwsh
+    Set-StrictMode -Version Latest
+    $ErrorActionPreference = 'Stop'
+    $good = @('examples/minimal/urbac', 'examples/complete/urbac', 'tests/fixtures/valid')
+    $broken = @(Get-ChildItem -Path tests/fixtures/broken -Filter *.yaml)
+    $schema = 'schema/urbac.schema.json'
+    uvx --quiet --from libre-devops-helpers==0.13.1 ldo yaml check @good --schema $schema --strict
+    if ($LASTEXITCODE -ne 0) { throw 'ldo yaml check found problems in the YAML files.' }
+    Import-Module LibreDevOpsHelpers -MinimumVersion 3.4.1
+    Set-LdoLogFormat -Format Text
+    if (-not (Test-LdoYaml -Path $good -SchemaPath $schema -Quiet -Strict)) {
+        Test-LdoYaml -Path $good -SchemaPath $schema | Format-Table -AutoSize | Out-String | Write-Output
+        throw 'Test-LdoYaml found problems in the YAML files.'
+    }
+    if ($broken.Count -eq 0) { throw 'No broken fixtures found, so nothing shows the schema refuses anything.' }
+    $missed = @()
+    foreach ($file in $broken) {
+        uvx --quiet --from libre-devops-helpers==0.13.1 ldo yaml check $file.FullName --schema $schema --strict | Out-Null
+        if ($LASTEXITCODE -ne 3) { $missed += "ldo: $($file.Name) (exit $LASTEXITCODE)" }
+        if (Test-LdoYaml -Path $file.FullName -SchemaPath $schema -Quiet -Strict) { $missed += "Test-LdoYaml: $($file.Name)" }
+    }
+    if ($missed.Count -gt 0) { throw "The schema let these broken files through: $($missed -join ', ')" }
+    Write-Host "YAML files: clean, and all $($broken.Count) broken fixtures refused."
+    exit 0
+
 # Check the module sets every argument and block of the provider resources it manages, against the
 # provider schema Terraform installs. Deliberate gaps go in .schema-coverage.yaml with a reason.
 # Needs uv (https://docs.astral.sh/uv/).

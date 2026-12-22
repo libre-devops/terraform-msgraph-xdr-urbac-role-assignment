@@ -6,10 +6,18 @@ header-from: terraform.tf
 recursive:
   enabled: false
 
-# Embed the example's own main.tf at the top of the generated section so the README shows exactly
+# Embed the example's own YAML and main.tf at the top of the generated section so the README shows exactly
 # what the example does, then the usual terraform-docs sections.
 content: |-
   ## Example configuration
+
+  `urbac/posture.yaml`
+
+  ```yaml
+  {{ include "urbac/posture.yaml" }}
+  ```
+
+  `main.tf`
 
   ```hcl
   {{ include "main.tf" }}

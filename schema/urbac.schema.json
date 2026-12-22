@@ -1,0 +1,324 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/libre-devops/terraform-msgraph-xdr-urbac-role-assignment/main/schema/urbac.schema.json",
+  "title": "Defender Unified RBAC groups, roles and assignments",
+  "description": "Groups, custom roles and assignments in YAML, for passing to terraform-msgraph-xdr-urbac-role-assignment with yamldecode, as its examples do. The keys are the module's own input names; groups is for the example. A file may hold any of the three.",
+  "type": "object",
+  "additionalProperties": false,
+  "minProperties": 1,
+  "properties": {
+    "groups": {
+      "description": "Entra security groups to create, keyed by name.",
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "description"
+        ],
+        "properties": {
+          "description": {
+            "description": "Who the group is for.",
+            "type": "string",
+            "minLength": 1
+          },
+          "pim": {
+            "description": "PIM for Groups: who is eligible for membership, and on what terms.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "eligible_user_ids",
+              "eligible_for",
+              "activation_maximum"
+            ],
+            "properties": {
+              "eligible_user_ids": {
+                "description": "Object ids of the users who can activate membership. Empty sets up no PIM.",
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                }
+              },
+              "eligible_for": {
+                "description": "How long eligibility lasts, as an ISO 8601 duration such as P180D.",
+                "type": "string",
+                "pattern": "^P[0-9]+D$"
+              },
+              "activation_maximum": {
+                "description": "The longest one activation lasts, as an ISO 8601 duration such as PT4H.",
+                "type": "string",
+                "pattern": "^PT[0-9]+H$"
+              }
+            }
+          }
+        }
+      }
+    },
+    "role_definitions": {
+      "description": "Unified RBAC custom roles to create, keyed by display name.",
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "permissions"
+        ],
+        "properties": {
+          "description": {
+            "description": "Free text shown in the portal.",
+            "type": "string",
+            "minLength": 1
+          },
+          "permissions": {
+            "description": "What the role grants.",
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/$defs/permission"
+            }
+          }
+        }
+      }
+    },
+    "role_assignments": {
+      "description": "Assignments to make, keyed by a label that also names the assignment in the portal.",
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "anyOf": [
+              {
+                "required": [
+                  "role_definition_keys"
+                ]
+              },
+              {
+                "required": [
+                  "role_names"
+                ]
+              },
+              {
+                "required": [
+                  "role_ids"
+                ]
+              }
+            ]
+          },
+          {
+            "anyOf": [
+              {
+                "required": [
+                  "data_sources"
+                ]
+              },
+              {
+                "required": [
+                  "all_data_sources"
+                ]
+              },
+              {
+                "required": [
+                  "scope_names"
+                ]
+              },
+              {
+                "required": [
+                  "app_scope_ids"
+                ]
+              }
+            ]
+          },
+          {
+            "anyOf": [
+              {
+                "required": [
+                  "groups"
+                ]
+              },
+              {
+                "required": [
+                  "principal_ids"
+                ]
+              }
+            ]
+          },
+          {
+            "not": {
+              "required": [
+                "data_sources",
+                "all_data_sources"
+              ]
+            }
+          }
+        ],
+        "properties": {
+          "role_definition_keys": {
+            "description": "Roles from role_definitions, by name.",
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "role_names": {
+            "description": "Roles that already exist, by display name.",
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "role_ids": {
+            "description": "Roles that already exist, by id.",
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+            }
+          },
+          "groups": {
+            "description": "Groups from groups, by name.",
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "principal_ids": {
+            "description": "Object ids of groups or users that already exist.",
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+            }
+          },
+          "data_sources": {
+            "description": "The Defender services it covers: Mde (Endpoint), Mdi (Identity), Mdo (Office 365), Mda (Cloud Apps), Mdc (Cloud), SecureScoreExternal.",
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "enum": [
+                "Mde",
+                "Mdi",
+                "Mdo",
+                "Mda",
+                "Mdc",
+                "SecureScoreExternal"
+              ]
+            }
+          },
+          "all_data_sources": {
+            "description": "Every data source, now and in future. Use it instead of data_sources.",
+            "const": true
+          },
+          "scope_names": {
+            "description": "Unified RBAC scopes, such as device groups, by display name.",
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "app_scope_ids": {
+            "description": "Graph appScopeIds, used as given.",
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 2
+            }
+          },
+          "display_name": {
+            "description": "The name in the portal. Default the label.",
+            "type": "string",
+            "minLength": 1
+          },
+          "constrain_privileged": {
+            "description": "true always applies the privileged guard, false never does. Left out, it applies when the role is privileged.",
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "permission": {
+      "description": "A permission Graph accepted on 22 December 2026, as in the module's permissions.tf. Graph publishes no list, so a newer one may be missing.",
+      "type": "string",
+      "enum": [
+        "microsoft.xdr/configuration/*/manage",
+        "microsoft.xdr/configuration/*/read",
+        "microsoft.xdr/configuration/authorization/manage",
+        "microsoft.xdr/configuration/authorization/read",
+        "microsoft.xdr/configuration/security/*/manage",
+        "microsoft.xdr/configuration/security/*/read",
+        "microsoft.xdr/configuration/security/core/manage",
+        "microsoft.xdr/configuration/security/core/read",
+        "microsoft.xdr/configuration/security/detectiontuning/manage",
+        "microsoft.xdr/configuration/security/manage",
+        "microsoft.xdr/configuration/security/read",
+        "microsoft.xdr/configuration/system/manage",
+        "microsoft.xdr/configuration/system/read",
+        "microsoft.xdr/dataops/*/manage",
+        "microsoft.xdr/dataops/*/read",
+        "microsoft.xdr/dataops/datamanagement/data/manage",
+        "microsoft.xdr/secops/*/manage",
+        "microsoft.xdr/secops/*/read",
+        "microsoft.xdr/secops/rawdata/emailcontent/read",
+        "microsoft.xdr/secops/rawdata/emailwithalertcontent/read",
+        "microsoft.xdr/secops/rawdata/huntingschema/read",
+        "microsoft.xdr/secops/rawdata/quarantineemailcontent/read",
+        "microsoft.xdr/secops/securitydata/*/read",
+        "microsoft.xdr/secops/securitydata/alerts/manage",
+        "microsoft.xdr/secops/securitydata/automation/actions-hard/manage",
+        "microsoft.xdr/secops/securitydata/automation/approve-hard/manage",
+        "microsoft.xdr/secops/securitydata/automation/integrations/read",
+        "microsoft.xdr/secops/securitydata/automation/playbooks/read",
+        "microsoft.xdr/secops/securitydata/automation/rules/read",
+        "microsoft.xdr/secops/securitydata/basics/read",
+        "microsoft.xdr/secops/securitydata/contenthub/read",
+        "microsoft.xdr/secops/securitydata/copilot/read",
+        "microsoft.xdr/secops/securitydata/emailadvancedactions/manage",
+        "microsoft.xdr/secops/securitydata/emailquarantine/manage",
+        "microsoft.xdr/secops/securitydata/filecollection/manage",
+        "microsoft.xdr/secops/securitydata/liveresponse-advanced/manage",
+        "microsoft.xdr/secops/securitydata/liveresponse-basic/manage",
+        "microsoft.xdr/secops/securitydata/read",
+        "microsoft.xdr/secops/securitydata/response/manage",
+        "microsoft.xdr/secops/securitydata/workbooks/read",
+        "microsoft.xdr/securityposture/*/manage",
+        "microsoft.xdr/securityposture/*/read",
+        "microsoft.xdr/securityposture/posturemanagement/*/manage",
+        "microsoft.xdr/securityposture/posturemanagement/*/read",
+        "microsoft.xdr/securityposture/posturemanagement/applicationhandling/manage",
+        "microsoft.xdr/securityposture/posturemanagement/baselineassessmentprofiles/manage",
+        "microsoft.xdr/securityposture/posturemanagement/exceptionhandling/manage",
+        "microsoft.xdr/securityposture/posturemanagement/remediate/manage",
+        "microsoft.xdr/securityposture/posturemanagement/securescore/manage",
+        "microsoft.xdr/securityposture/posturemanagement/vulnerabilitymanagement/read"
+      ]
+    }
+  }
+}

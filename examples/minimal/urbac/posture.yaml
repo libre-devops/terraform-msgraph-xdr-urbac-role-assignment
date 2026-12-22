@@ -1,0 +1,16 @@
+# yaml-language-server: $schema=../../../schema/urbac.schema.json
+groups:
+  sg-ldo-dev-urbac-posture:
+    description: Reads Defender security posture.
+
+role_definitions:
+  LDO Posture Reader:
+    description: Reads vulnerability management data.
+    permissions:
+      - microsoft.xdr/securityposture/posturemanagement/vulnerabilitymanagement/read
+
+role_assignments:
+  posture_readers:
+    role_definition_keys: [LDO Posture Reader]
+    groups: [sg-ldo-dev-urbac-posture]
+    data_sources: [Mdc]

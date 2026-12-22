@@ -45,6 +45,50 @@ privileged access becomes just in time.
 
 ## Usage
 
+The inputs are plain Terraform maps. We recommend keeping them in YAML and passing them in with
+`yamldecode`: roles are easier to read and review, a schema checks them in the editor and in CI, and
+nobody needs to know Terraform to change one. The YAML uses the module's own input names, so it goes
+straight in.
+
+```yaml
+# urbac/soc-tier2.yaml
+# yaml-language-server: $schema=https://raw.githubusercontent.com/libre-devops/terraform-msgraph-xdr-urbac-role-assignment/main/schema/urbac.schema.json
+role_definitions:
+  SOC Tier 2:
+    description: Investigate, respond and run basic live response.
+    permissions:
+      - microsoft.xdr/secops/securitydata/alerts/manage
+      - microsoft.xdr/secops/securitydata/response/manage
+      - microsoft.xdr/secops/securitydata/liveresponse-basic/manage
+      - microsoft.xdr/secops/rawdata/huntingschema/read
+
+role_assignments:
+  soc_tier2:
+    role_definition_keys: [SOC Tier 2]
+    principal_ids: ["11111111-1111-1111-1111-111111111111"] # the group's object id
+    data_sources: [Mde, Mdi, Mdo]
+    scope_names: [Tier 1 servers]
+```
+
+```hcl
+locals {
+  urbac = yamldecode(file("${path.module}/urbac/soc-tier2.yaml"))
+}
+
+module "xdr_urbac_role_assignment" {
+  source  = "libre-devops/xdr-urbac-role-assignment/msgraph"
+  version = "~> 5.0"
+
+  role_definitions = local.urbac.role_definitions
+  role_assignments = local.urbac.role_assignments
+}
+```
+
+[`examples/minimal`](./examples/minimal) reads one file, and creates the group too.
+[`examples/complete`](./examples/complete) reads a folder with a file per tier.
+
+The same in Terraform alone:
+
 ```hcl
 module "xdr_urbac_role_assignment" {
   source  = "libre-devops/xdr-urbac-role-assignment/msgraph"
@@ -124,6 +168,19 @@ takes in permissions Microsoft adds later) or a permission that is not in
 [`permissions.tf`](./permissions.tf), or `check_principals = false` leaves the guard unable to see
 principal types.
 
+## Checking the YAML before Terraform
+
+Terraform drops a key it does not know, so a misspelt `scope_names` would go unnoticed.
+[`schema/urbac.schema.json`](./schema/urbac.schema.json) refuses it, along with a permission that is
+not in the known list, in the editor and in CI:
+
+| Tool | Command |
+| ---- | ------- |
+| [ldo](https://github.com/libre-devops/ldo-cli) | `ldo yaml check urbac/ --schema urbac.schema.json --strict` |
+| [LibreDevOpsHelpers](https://www.powershellgallery.com/packages/LibreDevOpsHelpers) | `Test-LdoYaml -Path ./urbac -SchemaPath ./urbac.schema.json -Strict` |
+
+`just yaml` runs both over the examples, as CI does on Linux and Windows.
+
 ## Before you use it
 
 - **Beta, and not yet applied to a real tenant.** Defender's provider is only in Graph beta and may
@@ -154,16 +211,17 @@ principal types.
   [`role-assignment/azuread`](https://registry.terraform.io/modules/libre-devops/role-assignment/azuread/latest).
 - **Permission strings.** Graph has no list of them, and the portal's role editor shows them only by
   name. [`permissions.tf`](./permissions.tf) lists 50 that Graph accepted on 22 December 2026, and
-  five it refused. The
+  five it refused; the schema has the same 50. The module only warns about one that is missing, but
+  the schema refuses it, so add a newer permission to your copy of the schema. The
   [Graph reference](https://learn.microsoft.com/en-us/graph/api/rbacapplication-list-roledefinitions?view=graph-rest-beta)
   gives examples, not all of which Graph accepts.
 
 ## Examples
 
-- [`examples/minimal`](./examples/minimal): one custom role, assigned over Defender for Cloud to a
-  new, empty group.
-- [`examples/complete`](./examples/complete): a tiered SOC: three roles, a group per tier, the
-  privileged admin role assigned by id in a second call, and PIM for Groups on the admin group.
+- [`examples/minimal`](./examples/minimal): one YAML file with one custom role, assigned over
+  Defender for Cloud to a new, empty group.
+- [`examples/complete`](./examples/complete): a tiered SOC from a folder of YAML, a file per tier:
+  three roles, a group for each, and PIM for Groups on the privileged admin group.
 
 ## Developing
 
@@ -175,7 +233,8 @@ just with `brew install just`, or `uv tool add rust-just` then `uv run just <rec
 Run `just` to list recipes: `just update-ldo-pwsh` (install or force-update LibreDevOpsHelpers from
 PSGallery), `just validate`, `just scan` (Trivy only), `just pwsh-analyze` (PSScriptAnalyzer only),
 `just schema-coverage` (every provider argument and block exposed; needs uv), `just plan`,
-`just apply`, `just destroy`, `just e2e`, `just test`, and `just docs`. Releasing is also `just`:
+`just apply`, `just destroy`, `just e2e`, `just test`, `just yaml` (the YAML files against the
+schema; needs uv), and `just docs`. Releasing is also `just`:
 `just increment-release [patch|minor|major]` bumps, tags, and publishes a GitHub release, and the
 Terraform Registry picks up the tag.
 

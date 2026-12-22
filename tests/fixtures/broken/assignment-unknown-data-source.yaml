@@ -1,0 +1,5 @@
+role_assignments:
+  soc:
+    role_definition_keys: [SOC]
+    groups: [soc]
+    data_sources: [Endpoint]

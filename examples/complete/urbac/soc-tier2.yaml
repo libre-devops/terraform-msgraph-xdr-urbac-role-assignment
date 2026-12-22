@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=../../../schema/urbac.schema.json
+groups:
+  sg-ldo-dev-urbac-soc-tier2:
+    description: "SOC tier 2: investigate and respond."
+
+role_definitions:
+  LDO SOC Tier 2:
+    description: Investigate, respond and run basic live response.
+    permissions:
+      - microsoft.xdr/secops/securitydata/alerts/manage
+      - microsoft.xdr/secops/securitydata/response/manage
+      - microsoft.xdr/secops/securitydata/liveresponse-basic/manage
+      - microsoft.xdr/secops/rawdata/huntingschema/read
+
+role_assignments:
+  soc_tier2:
+    role_definition_keys: [LDO SOC Tier 2]
+    groups: [sg-ldo-dev-urbac-soc-tier2]
+    data_sources: [Mde, Mdi, Mdo, Mda]
