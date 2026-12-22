@@ -116,11 +116,13 @@ can hand out itself and more. For a guarded assignment the plan fails when:
 - a role name Graph does not have or two roles share, a role id Graph does not have, or a scope
   name that matches no scope or more than one
 - a principal that is not in the directory, or is not a user or group
+- a custom role with a permission Graph refuses, such as `microsoft.xdr/securityposture/read`
 - a privileged role to a principal that is not a group, or over every data source
 
 It warns, without failing, when an entry has no principals, a custom role uses a wildcard (which
-takes in permissions Microsoft adds later), or `check_principals = false` leaves the guard unable to
-see principal types.
+takes in permissions Microsoft adds later) or a permission that is not in
+[`permissions.tf`](./permissions.tf), or `check_principals = false` leaves the guard unable to see
+principal types.
 
 ## Before you use it
 
@@ -150,10 +152,11 @@ see principal types.
   their Defender access with Unified RBAC on, so finish a move to Unified RBAC by taking those away
   or making them eligible only, with
   [`role-assignment/azuread`](https://registry.terraform.io/modules/libre-devops/role-assignment/azuread/latest).
-- **Permission strings.** Graph has no list of them. The portal's role editor shows the permissions
-  by name; the strings follow `microsoft.xdr/<group>/<area>/<permission>/<read|manage>`, and the
+- **Permission strings.** Graph has no list of them, and the portal's role editor shows them only by
+  name. [`permissions.tf`](./permissions.tf) lists 50 that Graph accepted on 22 December 2026, and
+  five it refused. The
   [Graph reference](https://learn.microsoft.com/en-us/graph/api/rbacapplication-list-roledefinitions?view=graph-rest-beta)
-  gives examples.
+  gives examples, not all of which Graph accepts.
 
 ## Examples
 

@@ -14,7 +14,7 @@
 
 # Minimal example
 
-One custom role that reads security posture, assigned over Defender for Cloud to a new security
+One custom role that reads vulnerability management data, assigned over Defender for Cloud to a new security
 group. The group starts empty, so nobody gains access until you add members. Defender for Cloud
 uses Unified RBAC from the start, so this applies in a tenant that has not turned it on for other
 workloads. Runs as a service principal with Microsoft Graph `RoleManagement.ReadWrite.Defender`,
@@ -53,8 +53,8 @@ module "xdr_urbac_role_assignment" {
 
   role_definitions = {
     "${local.name} Posture Reader" = {
-      description = "Reads security posture and exposure data."
-      permissions = ["microsoft.xdr/securityposture/read"]
+      description = "Reads vulnerability management data."
+      permissions = ["microsoft.xdr/securityposture/posturemanagement/vulnerabilitymanagement/read"]
     }
   }
 

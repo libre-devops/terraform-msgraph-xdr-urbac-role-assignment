@@ -27,3 +27,12 @@ check "guard_sees_principal_types" {
     error_message = "check_principals is false, so the privileged guard cannot check that these assignments go only to groups: ${join(", ", [for k, applied in local.guard_applied : k if applied])}."
   }
 }
+
+# Graph has no list of permissions to check against, so a string outside permissions.tf may be a
+# typo or simply newer than the list.
+check "custom_roles_use_known_permissions" {
+  assert {
+    condition     = alltrue([for ps in values(local.unknown_permissions) : length(ps) == 0])
+    error_message = "These permissions are not among those Graph is known to accept, so check the spelling before you apply: ${join("; ", [for name, ps in local.unknown_permissions : "${name}: ${join(", ", ps)}" if length(ps) > 0])}."
+  }
+}

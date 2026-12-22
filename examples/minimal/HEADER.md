@@ -14,7 +14,7 @@
 
 # Minimal example
 
-One custom role that reads security posture, assigned over Defender for Cloud to a new security
+One custom role that reads vulnerability management data, assigned over Defender for Cloud to a new security
 group. The group starts empty, so nobody gains access until you add members. Defender for Cloud
 uses Unified RBAC from the start, so this applies in a tenant that has not turned it on for other
 workloads. Runs as a service principal with Microsoft Graph `RoleManagement.ReadWrite.Defender`,

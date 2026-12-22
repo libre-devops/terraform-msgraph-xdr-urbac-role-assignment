@@ -168,6 +168,11 @@ DESC
     condition     = alltrue(flatten([for d in values(var.role_definitions) : [for p in d.permissions : can(regex("^microsoft\\.xdr(/[a-z0-9*._-]+)+$", p))]]))
     error_message = "Each permission must be an action string such as microsoft.xdr/secops/securitydata/alerts/manage: lower case, starting microsoft.xdr/."
   }
+
+  validation {
+    condition     = alltrue(flatten([for d in values(var.role_definitions) : [for p in d.permissions : !contains(local.refused_permissions, p)]]))
+    error_message = "Graph refuses these as not a valid permission: ${join(", ", distinct(flatten([for d in values(var.role_definitions) : [for p in d.permissions : p if contains(local.refused_permissions, p)]])))}. permissions.tf lists the ones it accepts, such as microsoft.xdr/securityposture/*/read."
+  }
 }
 
 variable "timeouts" {

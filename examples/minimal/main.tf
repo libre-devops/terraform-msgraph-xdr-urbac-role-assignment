@@ -24,8 +24,8 @@ module "xdr_urbac_role_assignment" {
 
   role_definitions = {
     "${local.name} Posture Reader" = {
-      description = "Reads security posture and exposure data."
-      permissions = ["microsoft.xdr/securityposture/read"]
+      description = "Reads vulnerability management data."
+      permissions = ["microsoft.xdr/securityposture/posturemanagement/vulnerabilitymanagement/read"]
     }
   }
 

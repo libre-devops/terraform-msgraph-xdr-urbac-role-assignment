@@ -24,7 +24,7 @@ override_data {
     output = {
       found       = 1
       id          = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
-      permissions = ["microsoft.xdr/securityposture/read"]
+      permissions = ["microsoft.xdr/securityposture/posturemanagement/vulnerabilitymanagement/read"]
     }
   }
 }
@@ -256,8 +256,9 @@ run "guard_sees_wildcards" {
   command = plan
 
   variables {
+    privileged_permissions = ["microsoft.xdr/configuration/security/manage"]
     role_definitions = {
-      "Everything" = { permissions = ["microsoft.xdr/*"] }
+      "Everything" = { permissions = ["microsoft.xdr/configuration/*/manage"] }
     }
     role_assignments = {
       everything = {
@@ -491,4 +492,47 @@ run "validates_permission_strings" {
   }
 
   expect_failures = [var.role_definitions]
+}
+
+run "refuses_permissions_graph_refuses" {
+  command = plan
+
+  variables {
+    role_definitions = {
+      "Posture" = { permissions = ["microsoft.xdr/securityposture/read"] }
+    }
+  }
+
+  expect_failures = [var.role_definitions]
+}
+
+run "warns_on_unknown_permissions" {
+  command = plan
+
+  variables {
+    role_definitions = {
+      "Typo" = { permissions = ["microsoft.xdr/secops/securitydata/alert/manage"] }
+    }
+  }
+
+  expect_failures = [check.custom_roles_use_known_permissions]
+}
+
+# The examples run against a real tenant in CI, so every permission in them has to be a known one.
+run "examples_use_known_permissions" {
+  command = plan
+
+  assert {
+    condition = alltrue(flatten([
+      for e in ["minimal", "complete"] : [
+        for p in regexall("\"(microsoft\\.xdr/[^\"]+)\"", file("examples/${e}/main.tf")) : contains(local.known_permissions, p[0])
+      ]
+    ]))
+    error_message = "An example uses a permission that is not in known_permissions in permissions.tf."
+  }
+
+  assert {
+    condition     = length(setintersection(local.known_permissions, local.refused_permissions)) == 0
+    error_message = "A permission cannot be both known and refused."
+  }
 }
