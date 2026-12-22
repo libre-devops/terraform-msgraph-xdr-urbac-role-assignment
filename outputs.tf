@@ -47,10 +47,10 @@ output "role_definitions" {
     for k, r in msgraph_resource.role_definition : k => {
       id          = r.id
       description = var.role_definitions[k].description
-      permissions = sort(var.role_definitions[k].permissions)
+      permissions = local.sent_permissions[k]
       privileged = anytrue(flatten([
-        for a in var.role_definitions[k].permissions : [
-          for i, p in var.privileged_permissions :
+        for a in local.sent_permissions[k] : [
+          for i, p in local.privileged_permissions :
           length(regexall(local.privileged_regexes[i], a)) > 0 || length(regexall("^${replace(replace(a, ".", "\\."), "*", ".*")}$", p)) > 0
         ]
       ]))

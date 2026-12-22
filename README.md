@@ -164,9 +164,9 @@ can hand out itself and more. For a guarded assignment the plan fails when:
 - a privileged role to a principal that is not a group, or over every data source
 
 It warns, without failing, when an entry has no principals, a custom role uses a wildcard (which
-takes in permissions Microsoft adds later) or a permission that is not in
-[`permissions.tf`](./permissions.tf), or `check_principals = false` leaves the guard unable to see
-principal types.
+takes in permissions Microsoft adds later), a permission that is not in
+[`permissions.tf`](./permissions.tf) or one that Graph drops, or `check_principals = false` leaves
+the guard unable to see principal types.
 
 ## Checking the YAML before Terraform
 
@@ -183,11 +183,8 @@ not in the known list, in the editor and in CI:
 
 ## Before you use it
 
-- **Beta, and not yet applied to a real tenant.** Defender's provider is only in Graph beta and may
-  change. The plan-time tests prove what the module sends; they cannot prove what Graph accepts.
-  Changes to a role or an assignment are sent as `PATCH`, which Graph lists for these objects but
-  does not yet document for Defender. Try it in a test tenant first, and open an issue with
-  anything Graph refuses.
+- **Beta.** Defender's provider is only in Graph beta and may change. See
+  [what the beta API does](#what-the-beta-api-does) for the faults found so far.
 - **Licence.** Defender for Endpoint, Identity, Office 365 and Cloud Apps come with Microsoft
   Defender XDR (Microsoft 365 E5 or equivalent). Defender for Cloud does not, which is why the
   minimal example uses it.
@@ -210,11 +207,33 @@ not in the known list, in the editor and in CI:
   or making them eligible only, with
   [`role-assignment/azuread`](https://registry.terraform.io/modules/libre-devops/role-assignment/azuread/latest).
 - **Permission strings.** Graph has no list of them, and the portal's role editor shows them only by
-  name. [`permissions.tf`](./permissions.tf) lists 50 that Graph accepted on 22 December 2026, and
-  five it refused; the schema has the same 50. The module only warns about one that is missing, but
-  the schema refuses it, so add a newer permission to your copy of the schema. The
-  [Graph reference](https://learn.microsoft.com/en-us/graph/api/rbacapplication-list-roledefinitions?view=graph-rest-beta)
-  gives examples, not all of which Graph accepts.
+  name. [`permissions.tf`](./permissions.tf) lists 45 that Graph takes and keeps, and the schema has
+  the same 45. The module only warns about one that is missing, but the schema refuses it, so add a
+  newer permission to your copy of the schema.
+
+## What the beta API does
+
+Found by creating, changing and deleting roles and assignments on a live tenant on 22 December 2026.
+Each is a fault or a gap in Graph beta, and may be fixed without notice.
+
+| What Graph does | What you would see | What the module does |
+| --------------- | ------------------ | -------------------- |
+| Refuses an assignment that carries `@odata.type`, which its own [Defender example](https://learn.microsoft.com/en-us/graph/api/rbacapplicationmultiple-post-roleassignments?view=graph-rest-beta) includes | `400 The roleAssignment field is required` | Leaves it out |
+| Refuses a `description` on an assignment, although the type has one | The same `400` | Has no input for it |
+| Changes an assignment only when `PATCH` carries the whole of it, and has no `PUT`. The Terraform provider sends only what changed | `400 AppScopeIds must be provided` and the like | Replaces a changed assignment, making the new one before deleting the old, so nobody loses access. Its id changes |
+| Stores three permissions under another name (below) | A change on every plan | Sends the stored name |
+| Accepts two permissions and leaves them out of the role: `microsoft.xdr/securityposture/posturemanagement/applicationhandling/manage` and `.../baselineassessmentprofiles/manage`. Whether another licence changes this is not known | A role without the permission, and no error | Warns. The schema refuses them |
+| Refuses `microsoft.xdr/*`, `microsoft.xdr/securityposture/*`, `microsoft.xdr/securityposture/read`, `microsoft.xdr/securityposture/posturemanagement/read` and `microsoft.xdr/securityposture/posturemanagement/remediationhandling/manage` | `400 ... is not a valid permission for storage` | Fails the plan |
+| Ignores a `null` description on a role | The old description stays | Sends an empty one, which clears it |
+
+| Permission sent | Permission stored |
+| --------------- | ----------------- |
+| `microsoft.xdr/configuration/security/manage` | `microsoft.xdr/configuration/security/core/manage` |
+| `microsoft.xdr/configuration/security/read` | `microsoft.xdr/configuration/security/core/read` |
+| `microsoft.xdr/secops/securitydata/read` | `microsoft.xdr/secops/securitydata/basics/read` |
+
+Not tried on a live tenant yet: `role_names`, `role_ids`, `scope_names`, `SecureScoreExternal`, and
+PIM for Groups in the complete example.
 
 ## Examples
 

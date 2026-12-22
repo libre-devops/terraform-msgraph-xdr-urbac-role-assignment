@@ -98,8 +98,8 @@ role_definitions:
   LDO Defender Settings Admin:
     description: Read and manage core security settings.
     permissions:
-      - microsoft.xdr/configuration/security/read
-      - microsoft.xdr/configuration/security/manage
+      - microsoft.xdr/configuration/security/core/read
+      - microsoft.xdr/configuration/security/core/manage
 
 role_assignments:
   defender_admins:

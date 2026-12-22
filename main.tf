@@ -6,13 +6,12 @@ resource "msgraph_resource" "role_definition" {
 
   url         = local.roles_url
   api_version = var.api_version
-  body = merge(
-    {
-      displayName     = each.key
-      rolePermissions = [{ allowedResourceActions = sort(each.value.permissions) }]
-    },
-    each.value.description == null ? {} : { description = each.value.description },
-  )
+  # An empty description clears the old one. Graph ignores a null.
+  body = {
+    displayName     = each.key
+    description     = each.value.description == null ? "" : each.value.description
+    rolePermissions = [{ allowedResourceActions = local.sent_permissions[each.key] }]
+  }
 
   update_method           = "PATCH"
   ignore_missing_property = true

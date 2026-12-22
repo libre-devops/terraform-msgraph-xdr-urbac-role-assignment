@@ -115,8 +115,8 @@ run "defines_and_assigns" {
   }
 
   assert {
-    condition     = !can(msgraph_resource.role_definition["Defender Settings Admin"].body.description)
-    error_message = "A description not given should be left out."
+    condition     = msgraph_resource.role_definition["Defender Settings Admin"].body.description == ""
+    error_message = "A description not given should be sent empty, which clears an old one."
   }
 
   assert {
@@ -523,6 +523,40 @@ run "warns_on_unknown_permissions" {
   expect_failures = [check.custom_roles_use_known_permissions]
 }
 
+run "sends_the_names_graph_stores" {
+  command = plan
+
+  variables {
+    role_definitions = {
+      "Settings" = {
+        permissions = ["microsoft.xdr/configuration/security/manage", "microsoft.xdr/configuration/security/core/manage", "microsoft.xdr/secops/securitydata/read"]
+      }
+    }
+  }
+
+  assert {
+    condition     = msgraph_resource.role_definition["Settings"].body.rolePermissions[0].allowedResourceActions == tolist(["microsoft.xdr/configuration/security/core/manage", "microsoft.xdr/secops/securitydata/basics/read"])
+    error_message = "A renamed permission should be sent under the name Graph stores, and only once."
+  }
+
+  assert {
+    condition     = output.role_definitions["Settings"].privileged
+    error_message = "A renamed permission should still count as privileged."
+  }
+}
+
+run "warns_on_permissions_graph_drops" {
+  command = plan
+
+  variables {
+    role_definitions = {
+      "Applications" = { permissions = ["microsoft.xdr/securityposture/posturemanagement/applicationhandling/manage"] }
+    }
+  }
+
+  expect_failures = [check.custom_roles_keep_their_permissions]
+}
+
 # The schema and the module keep the same facts, so a YAML file that passes one passes the other.
 run "schema_agrees_with_the_module" {
   command = plan
@@ -538,7 +572,7 @@ run "schema_agrees_with_the_module" {
   }
 
   assert {
-    condition     = length(setintersection(local.known_permissions, local.refused_permissions)) == 0
-    error_message = "A permission cannot be both known and refused."
+    condition     = length(distinct(concat(local.known_permissions, keys(local.renamed_permissions), local.dropped_permissions, local.refused_permissions))) == 55
+    error_message = "Each of the 55 permissions tried belongs in exactly one list."
   }
 }

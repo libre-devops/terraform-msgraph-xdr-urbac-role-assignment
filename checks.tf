@@ -36,3 +36,11 @@ check "custom_roles_use_known_permissions" {
     error_message = "These permissions are not among those Graph is known to accept, so check the spelling before you apply: ${join("; ", [for name, ps in local.unknown_permissions : "${name}: ${join(", ", ps)}" if length(ps) > 0])}."
   }
 }
+
+# Graph takes these without complaint and leaves them out of the role.
+check "custom_roles_keep_their_permissions" {
+  assert {
+    condition     = alltrue([for ps in values(local.lost_permissions) : length(ps) == 0])
+    error_message = "Graph accepted these permissions in testing but did not keep them, so the role may not grant them and later plans may show a change. Read the role back in the portal: ${join("; ", [for name, ps in local.lost_permissions : "${name}: ${join(", ", ps)}" if length(ps) > 0])}."
+  }
+}

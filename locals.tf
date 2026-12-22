@@ -57,7 +57,7 @@ locals {
   # this call creates, and from Graph for the rest.
   role_permissions = {
     for k, c in local.assignments : k => (
-      c.role_source == "key" ? var.role_definitions[c.role_def_key].permissions : (
+      c.role_source == "key" ? local.sent_permissions[c.role_def_key] : (
         c.role_source == "name" ? (
           data.msgraph_resource.role_by_name[c.role_name].output.permissions == null ? [] : data.msgraph_resource.role_by_name[c.role_name].output.permissions
           ) : (
@@ -69,13 +69,13 @@ locals {
 
   # A `*` in an action string matches any run of characters. Action strings are validated to
   # [a-z0-9*._-] and slashes, so a dot is the only other character to escape.
-  privileged_regexes = [for p in var.privileged_permissions : "^${replace(replace(p, ".", "\\."), "*", ".*")}$"]
+  privileged_regexes = [for p in local.privileged_permissions : "^${replace(replace(p, ".", "\\."), "*", ".*")}$"]
 
   # Privileged when a permission falls inside a privileged pattern, or is a wildcard that covers one.
   is_privileged = {
     for k, perms in local.role_permissions : k => anytrue(flatten([
       for a in perms : [
-        for i, p in var.privileged_permissions :
+        for i, p in local.privileged_permissions :
         length(regexall(local.privileged_regexes[i], a)) > 0 || length(regexall("^${replace(replace(a, ".", "\\."), "*", ".*")}$", p)) > 0
       ]
     ]))
