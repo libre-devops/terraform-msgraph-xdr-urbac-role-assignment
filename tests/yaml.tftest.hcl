@@ -36,7 +36,7 @@ run "complete_example" {
   }
 
   assert {
-    condition     = keys(output.role_definitions) == ["LDO Defender Settings Admin", "LDO SOC Tier 1", "LDO SOC Tier 2"]
+    condition     = keys(output.role_definitions) == ["LDO Cloud Posture Reader", "LDO Defender Settings Admin", "LDO SOC Tier 1", "LDO SOC Tier 2", "LDO Security Reader"]
     error_message = "Every file's role should reach the module."
   }
 
@@ -48,6 +48,16 @@ run "complete_example" {
   assert {
     condition     = output.guarded_assignments == ["defender_admins|r0"]
     error_message = "Only the settings admin assignment should be guarded."
+  }
+
+  assert {
+    condition     = output.role_assignments["security_managers|r0"].app_scope_ids == tolist(["/"])
+    error_message = "all_data_sources should reach the assignment as the / scope."
+  }
+
+  assert {
+    condition     = output.role_assignments["cloud_posture|r0"].app_scope_ids == tolist(["Mdc"])
+    error_message = "app_scope_ids should reach the assignment as written."
   }
 }
 

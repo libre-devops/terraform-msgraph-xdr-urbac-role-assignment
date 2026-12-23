@@ -214,7 +214,8 @@ not in the known list, in the editor and in CI:
 
 ## What the beta API does
 
-Found by creating, changing and deleting roles and assignments on a live tenant on 22 December 2026.
+Found by creating, changing and deleting roles and assignments on a live tenant on 22 and 23 December
+2026.
 Each is a fault or a gap in Graph beta, and may be fixed without notice.
 
 | What Graph does | What you would see | What the module does |
@@ -225,6 +226,7 @@ Each is a fault or a gap in Graph beta, and may be fixed without notice.
 | Stores three permissions under another name (below) | A change on every plan | Sends the stored name |
 | Accepts two permissions and leaves them out of the role: `microsoft.xdr/securityposture/posturemanagement/applicationhandling/manage` and `.../baselineassessmentprofiles/manage`. Whether another licence changes this is not known | A role without the permission, and no error | Warns. The schema refuses them |
 | Refuses `microsoft.xdr/*`, `microsoft.xdr/securityposture/*`, `microsoft.xdr/securityposture/read`, `microsoft.xdr/securityposture/posturemanagement/read` and `microsoft.xdr/securityposture/posturemanagement/remediationhandling/manage` | `400 ... is not a valid permission for storage` | Fails the plan |
+| Returns `directoryScopeIds: ["/"]` on every assignment, even one over a single service | In a script that reads that field, every assignment looks tenant-wide | Uses `appScopeIds`, which holds what the assignment covers |
 | Ignores a `null` description on a role | The old description stays | Sends an empty one, which clears it |
 
 | Permission sent | Permission stored |
@@ -233,15 +235,20 @@ Each is a fault or a gap in Graph beta, and may be fixed without notice.
 | `microsoft.xdr/configuration/security/read` | `microsoft.xdr/configuration/security/core/read` |
 | `microsoft.xdr/secops/securitydata/read` | `microsoft.xdr/secops/securitydata/basics/read` |
 
-Not tried on a live tenant yet: `scope_names`, `app_scope_ids`, `all_data_sources` and, in the
-complete example, PIM for Groups.
+Not tested on a live tenant yet:
+
+- `scope_names`, which needs a scope such as a device group to exist first.
+- PIM for Groups, in the complete example.
+- What a person who holds a role can see and do. The tests read each role and assignment back from
+  Graph, and nobody signed in with one. Check that in your own tenant before you rely on it.
 
 ## Examples
 
 - [`examples/minimal`](./examples/minimal): one YAML file with one custom role, assigned over
   Defender for Cloud to a new, empty group.
 - [`examples/complete`](./examples/complete): a tiered SOC from a folder of YAML, a file per tier:
-  three roles, a group for each, and PIM for Groups on the privileged admin group.
+  five roles, a group for each, the ways to say where a role applies, and PIM for Groups on the
+  privileged admin group.
 
 ## Developing
 

@@ -19,6 +19,17 @@ holds a security group, a custom role and the assignment that joins them, so add
 a file. Terraform reads the folder with `yamldecode` and passes it to the module; the same key in two
 files fails the plan.
 
+The files also show each way to say where a role applies:
+
+| File | Input | Where the role applies |
+| ---- | ----- | ---------------------- |
+| [`soc-tier1.yaml`](./urbac/soc-tier1.yaml), [`soc-tier2.yaml`](./urbac/soc-tier2.yaml), [`settings-admins.yaml`](./urbac/settings-admins.yaml) | `data_sources` | The services named |
+| [`security-managers.yaml`](./urbac/security-managers.yaml) | `all_data_sources` | Every service, including any Microsoft adds later |
+| [`cloud-posture.yaml`](./urbac/cloud-posture.yaml) | `app_scope_ids` | A Graph `appScopeId`, sent as written |
+
+For a scope such as a device group, use `scope_names: [Tier 0 servers]` with its name in the portal.
+It is not in the files because the scope has to exist first.
+
 The settings admin role is privileged, since it manages settings, so the guard checks it goes to a
 group. List users under `pim` in `settings-admins.yaml` and they become eligible for that group
 through PIM for Groups, activating for at most four hours with MFA and a reason. Left empty, nobody

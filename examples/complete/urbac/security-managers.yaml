@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=../../../schema/urbac.schema.json
+groups:
+  sg-ldo-dev-urbac-security-managers:
+    description: "Security managers: read alerts and incidents everywhere, change nothing."
+
+role_definitions:
+  LDO Security Reader:
+    description: Read alerts, incidents and other security data.
+    permissions:
+      - microsoft.xdr/secops/securitydata/basics/read
+
+role_assignments:
+  security_managers:
+    role_definition_keys: [LDO Security Reader]
+    groups: [sg-ldo-dev-urbac-security-managers]
+    # Every service, including any Microsoft adds later. The guard refuses this for a role that
+    # manages settings.
+    all_data_sources: true

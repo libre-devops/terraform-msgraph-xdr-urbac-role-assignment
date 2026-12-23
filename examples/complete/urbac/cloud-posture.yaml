@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=../../../schema/urbac.schema.json
+groups:
+  sg-ldo-dev-urbac-cloud-posture:
+    description: "Cloud team: read security posture in Defender for Cloud."
+
+role_definitions:
+  LDO Cloud Posture Reader:
+    description: Read vulnerability management data.
+    permissions:
+      - microsoft.xdr/securityposture/posturemanagement/vulnerabilitymanagement/read
+
+role_assignments:
+  cloud_posture:
+    role_definition_keys: [LDO Cloud Posture Reader]
+    groups: [sg-ldo-dev-urbac-cloud-posture]
+    # Sent to Graph as written, for a service or scope that data_sources and scope_names do not
+    # cover. Defender for Cloud is used here so that the example works in any tenant.
+    app_scope_ids: [Mdc]
