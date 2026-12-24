@@ -256,6 +256,24 @@ Not tested on a live tenant yet:
   five roles, a group for each, the ways to say where a role applies, and PIM for Groups on the
   privileged admin group.
 
+## Terraform policy
+
+[`policies`](./policies) holds [Terraform policies](https://developer.hashicorp.com/terraform/policy) for
+the resources this module manages. In an HCP Terraform or Terraform Enterprise policy set they check
+every plan, whichever module or resource block a resource comes from.
+
+| Policy | Resource | What it asks for |
+|--------|----------|------------------|
+| `defender_role_names_its_permissions` | `msgraph_resource` | Name each permission in `allowedResourceActions` instead of using a wildcard, because a wildcard also grants the permissions Microsoft adds under it later. |
+| `defender_assignment_names_its_services` | `msgraph_resource` | Name each service in `appScopeIds`, such as Mde or Mdi, instead of a slash (`all_data_sources` in the Libre DevOps module), because a slash also covers services Microsoft adds later. Ignore this for a role that only reads and is meant to see everything, or for an emergency access group. |
+
+They warn and never stop a run, and the module works the same without them. To use them, copy the
+folder at a release tag into the repository behind your policy set, and raise `enforcement_level` on
+the ones that should stop a run. They need Terraform 1.17 or later. `just policy` checks them with
+[`tfpolicy`](https://developer.hashicorp.com/terraform/policy/install), and the
+[Terraform policy standards](https://libredevops.org/docs/documents/terraform-policy-standards) say how
+they are written.
+
 ## Developing
 
 Local work needs **PowerShell 7+** and **[`just`](https://github.com/casey/just)**, because the recipes
@@ -267,9 +285,9 @@ Run `just` to list recipes: `just update-ldo-pwsh` (install or force-update Libr
 PSGallery), `just validate`, `just scan` (Trivy only), `just pwsh-analyze` (PSScriptAnalyzer only),
 `just schema-coverage` (every provider argument and block exposed; needs uv), `just plan`,
 `just apply`, `just destroy`, `just e2e`, `just test`, `just yaml` (the YAML files against the
-schema; needs uv), and `just docs`. Releasing is also `just`:
-`just increment-release [patch|minor|major]` bumps, tags, and publishes a GitHub release, and the
-Terraform Registry picks up the tag.
+schema; needs uv), `just policy` (the Terraform policies and their tests; needs tfpolicy), and
+`just docs`. Releasing is also `just`: `just increment-release [patch|minor|major]` bumps, tags,
+and publishes a GitHub release, and the Terraform Registry picks up the tag.
 
 ## Security scan exceptions
 
