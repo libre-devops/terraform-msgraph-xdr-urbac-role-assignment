@@ -69,7 +69,6 @@ role_assignments:
     role_definition_keys: [SOC Tier 2]
     principal_ids: ["11111111-1111-1111-1111-111111111111"] # the group's object id
     data_sources: [Mde, Mdi, Mdo]
-    scope_names: [Tier 1 servers]
 ```
 
 ```hcl
@@ -113,7 +112,6 @@ module "xdr_urbac_role_assignment" {
       role_definition_keys = ["SOC Tier 2"]
       principal_ids        = [module.groups.group_object_ids["sg-ldo-prd-urbac-soc-tier2"]]
       data_sources         = ["Mde", "Mdi", "Mdo"]
-      scope_names          = ["Tier 1 servers"]
     }
     settings_admins = {
       role_names    = ["Defender Settings Admin"]
@@ -202,8 +200,12 @@ not in the known list, in the editor and in CI:
 - **Role names need not be unique.** Unified RBAC lets two roles share a display name, and roles
   imported from the older Defender models often do. A `role_names` entry that matches more than one
   role fails the plan; give that role by `role_ids`.
-- **Scopes are made in their workload**, device groups in Defender for Endpoint for example, and
+- **Scopes are made in the Defender portal**, under Permissions, Microsoft Defender XDR, Scopes, and
   read here by name.
+- **Device groups are
+  [set up separately](https://learn.microsoft.com/en-us/defender-xdr/create-custom-rbac-roles#scoping-considerations-for-microsoft-defender-for-endpoint-device-groups)**,
+  on their own page, where you choose which Entra groups can access each one. Graph's reference shows
+  device groups among the scopes that `scope_names` can find, but on a live tenant it listed none.
 - **Entra roles still count.** Security Administrator, Security Operator and Security Reader keep
   their Defender access with Unified RBAC on, so finish a move to Unified RBAC by taking those away
   or making them eligible only, with
@@ -242,7 +244,7 @@ so a description taken off a role would stay. The module sends an empty one, whi
 
 Not tested on a live tenant yet:
 
-- `scope_names`, which needs a scope such as a device group to exist first.
+- `scope_names`, which needs a scope to exist first.
 - What a person who holds a role can see and do. The tests read each role and assignment back from
   Graph, and nobody signed in with one. Check that in your own tenant before you rely on it.
 
@@ -329,7 +331,7 @@ No modules.
 | <a name="input_check_principals"></a> [check\_principals](#input\_check\_principals) | Look up every principal with directoryObjects/getByIds before assigning, so an id that does not<br/>exist, or is not a user or group, fails the plan with its name. The privileged guard uses the same<br/>lookup to see that a privileged role goes only to groups. Needs Directory.Read.All. Set false to<br/>skip the lookup; the guard then checks data sources only. | `bool` | `true` | no |
 | <a name="input_privileged_permissions"></a> [privileged\_permissions](#input\_privileged\_permissions) | The Unified RBAC permissions that make a role privileged, as action strings. A `*` matches any run<br/>of characters, slashes included. A role is privileged when one of its permissions falls inside one<br/>of these, or is a wildcard that covers one of these. The default covers managing Authorization and<br/>settings, which lets the holder create roles and grant them, so a privileged role can hand out<br/>itself and more. Extend it to treat more permissions as privileged. | `list(string)` | <pre>[<br/>  "microsoft.xdr/configuration/*/manage"<br/>]</pre> | no |
 | <a name="input_retry_error_message_regex"></a> [retry\_error\_message\_regex](#input\_retry\_error\_message\_regex) | Regular expressions matched against Graph error messages to retry on, beyond the transient errors<br/>(408, 429 and 5xx) the provider always retries. Null retries only those. | `list(string)` | `null` | no |
-| <a name="input_role_assignments"></a> [role\_assignments](#input\_role\_assignments) | The Unified RBAC assignments to make, keyed by a label of your choosing. The label names the<br/>assignment in the portal unless display\_name is set, and keeps its address stable in state.<br/><br/>An entry assigns one or more roles to its principals over the data sources and scopes it names.<br/>Graph holds every principal and scope of an assignment in one object, so an entry becomes one<br/>assignment per role, keyed `label|rN`.<br/><br/>- principal\_ids: object ids of the users and groups to assign. Prefer groups, made eligible<br/>  through PIM for Groups for anything privileged.<br/>- role\_names: existing custom roles, by display name, looked up at plan.<br/>- role\_ids: role definition ids, used as given.<br/>- role\_definition\_keys: roles from role\_definitions in this call, by key.<br/>- data\_sources: the Defender services the roles apply to: Mde (Endpoint), Mdi (Identity),<br/>  Mdo (Office 365), Mda (Cloud Apps), Mdc (Cloud) and SecureScoreExternal.<br/>- all\_data\_sources: every data source, now and in future. Leave data\_sources empty with it.<br/>- scope\_names: Unified RBAC scopes, such as device groups, by display name, looked up at plan.<br/>- app\_scope\_ids: Graph appScopeIds used as given, for a scope or data source the inputs above do<br/>  not cover.<br/>- display\_name: the name in the portal. Default the label; an entry with several roles adds the<br/>  role to each name.<br/>- constrain\_privileged: null applies the privileged guard when the role is privileged (see<br/>  privileged\_permissions), true always applies it, false never does. The guard fails the plan when<br/>  a guarded assignment covers all\_data\_sources or has a principal that is not a group. | <pre>map(object({<br/>    principal_ids        = optional(list(string), [])<br/>    role_names           = optional(list(string), [])<br/>    role_ids             = optional(list(string), [])<br/>    role_definition_keys = optional(list(string), [])<br/>    data_sources         = optional(list(string), [])<br/>    all_data_sources     = optional(bool, false)<br/>    scope_names          = optional(list(string), [])<br/>    app_scope_ids        = optional(list(string), [])<br/>    display_name         = optional(string)<br/>    constrain_privileged = optional(bool)<br/>  }))</pre> | `{}` | no |
+| <a name="input_role_assignments"></a> [role\_assignments](#input\_role\_assignments) | The Unified RBAC assignments to make, keyed by a label of your choosing. The label names the<br/>assignment in the portal unless display\_name is set, and keeps its address stable in state.<br/><br/>An entry assigns one or more roles to its principals over the data sources and scopes it names.<br/>Graph holds every principal and scope of an assignment in one object, so an entry becomes one<br/>assignment per role, keyed `label|rN`.<br/><br/>- principal\_ids: object ids of the users and groups to assign. Prefer groups, made eligible<br/>  through PIM for Groups for anything privileged.<br/>- role\_names: existing custom roles, by display name, looked up at plan.<br/>- role\_ids: role definition ids, used as given.<br/>- role\_definition\_keys: roles from role\_definitions in this call, by key.<br/>- data\_sources: the Defender services the roles apply to: Mde (Endpoint), Mdi (Identity),<br/>  Mdo (Office 365), Mda (Cloud Apps), Mdc (Cloud) and SecureScoreExternal.<br/>- all\_data\_sources: every data source, now and in future. Leave data\_sources empty with it.<br/>- scope\_names: scopes made in the Defender portal, by display name, looked up at plan.<br/>- app\_scope\_ids: Graph appScopeIds used as given, for a scope or data source the inputs above do<br/>  not cover.<br/>- display\_name: the name in the portal. Default the label; an entry with several roles adds the<br/>  role to each name.<br/>- constrain\_privileged: null applies the privileged guard when the role is privileged (see<br/>  privileged\_permissions), true always applies it, false never does. The guard fails the plan when<br/>  a guarded assignment covers all\_data\_sources or has a principal that is not a group. | <pre>map(object({<br/>    principal_ids        = optional(list(string), [])<br/>    role_names           = optional(list(string), [])<br/>    role_ids             = optional(list(string), [])<br/>    role_definition_keys = optional(list(string), [])<br/>    data_sources         = optional(list(string), [])<br/>    all_data_sources     = optional(bool, false)<br/>    scope_names          = optional(list(string), [])<br/>    app_scope_ids        = optional(list(string), [])<br/>    display_name         = optional(string)<br/>    constrain_privileged = optional(bool)<br/>  }))</pre> | `{}` | no |
 | <a name="input_role_definitions"></a> [role\_definitions](#input\_role\_definitions) | Unified RBAC custom roles to create, keyed by display name. Assignments in the same call use a<br/>role through role\_definition\_keys.<br/><br/>- permissions: the action strings the role grants, such as<br/>  microsoft.xdr/secops/securitydata/alerts/manage. A `*` stands for any part of the path, and<br/>  takes in permissions Microsoft adds later.<br/>- description: free text shown in the portal. | <pre>map(object({<br/>    permissions = list(string)<br/>    description = optional(string)<br/>  }))</pre> | `{}` | no |
 | <a name="input_timeouts"></a> [timeouts](#input\_timeouts) | Timeouts for each call's create, read, update and delete, as Go durations such as 5m. Unset keys use the provider's defaults. | <pre>object({<br/>    create = optional(string)<br/>    delete = optional(string)<br/>    read   = optional(string)<br/>    update = optional(string)<br/>  })</pre> | `{}` | no |
 

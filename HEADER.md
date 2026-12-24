@@ -69,7 +69,6 @@ role_assignments:
     role_definition_keys: [SOC Tier 2]
     principal_ids: ["11111111-1111-1111-1111-111111111111"] # the group's object id
     data_sources: [Mde, Mdi, Mdo]
-    scope_names: [Tier 1 servers]
 ```
 
 ```hcl
@@ -113,7 +112,6 @@ module "xdr_urbac_role_assignment" {
       role_definition_keys = ["SOC Tier 2"]
       principal_ids        = [module.groups.group_object_ids["sg-ldo-prd-urbac-soc-tier2"]]
       data_sources         = ["Mde", "Mdi", "Mdo"]
-      scope_names          = ["Tier 1 servers"]
     }
     settings_admins = {
       role_names    = ["Defender Settings Admin"]
@@ -202,8 +200,12 @@ not in the known list, in the editor and in CI:
 - **Role names need not be unique.** Unified RBAC lets two roles share a display name, and roles
   imported from the older Defender models often do. A `role_names` entry that matches more than one
   role fails the plan; give that role by `role_ids`.
-- **Scopes are made in their workload**, device groups in Defender for Endpoint for example, and
+- **Scopes are made in the Defender portal**, under Permissions, Microsoft Defender XDR, Scopes, and
   read here by name.
+- **Device groups are
+  [set up separately](https://learn.microsoft.com/en-us/defender-xdr/create-custom-rbac-roles#scoping-considerations-for-microsoft-defender-for-endpoint-device-groups)**,
+  on their own page, where you choose which Entra groups can access each one. Graph's reference shows
+  device groups among the scopes that `scope_names` can find, but on a live tenant it listed none.
 - **Entra roles still count.** Security Administrator, Security Operator and Security Reader keep
   their Defender access with Unified RBAC on, so finish a move to Unified RBAC by taking those away
   or making them eligible only, with
@@ -242,7 +244,7 @@ so a description taken off a role would stay. The module sends an empty one, whi
 
 Not tested on a live tenant yet:
 
-- `scope_names`, which needs a scope such as a device group to exist first.
+- `scope_names`, which needs a scope to exist first.
 - What a person who holds a role can see and do. The tests read each role and assignment back from
   Graph, and nobody signed in with one. Check that in your own tenant before you rely on it.
 

@@ -231,7 +231,7 @@
             "const": true
           },
           "scope_names": {
-            "description": "Unified RBAC scopes, such as device groups, by display name.",
+            "description": "Scopes made in the Defender portal, by display name.",
             "type": "array",
             "minItems": 1,
             "uniqueItems": true,

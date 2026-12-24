@@ -84,7 +84,7 @@ assignment per role, keyed `label|rN`.
 - data_sources: the Defender services the roles apply to: Mde (Endpoint), Mdi (Identity),
   Mdo (Office 365), Mda (Cloud Apps), Mdc (Cloud) and SecureScoreExternal.
 - all_data_sources: every data source, now and in future. Leave data_sources empty with it.
-- scope_names: Unified RBAC scopes, such as device groups, by display name, looked up at plan.
+- scope_names: scopes made in the Defender portal, by display name, looked up at plan.
 - app_scope_ids: Graph appScopeIds used as given, for a scope or data source the inputs above do
   not cover.
 - display_name: the name in the portal. Default the label; an entry with several roles adds the

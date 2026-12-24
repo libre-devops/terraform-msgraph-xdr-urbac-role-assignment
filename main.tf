@@ -77,7 +77,7 @@ data "msgraph_resource" "role_by_id" {
   }
 }
 
-# Scopes such as device groups are made in their workload and read here by display name.
+# Scopes are made in the Defender portal and read here by display name.
 data "msgraph_resource" "custom_app_scopes" {
   count = length(local.scope_names) > 0 ? 1 : 0
 
@@ -99,7 +99,7 @@ data "msgraph_resource" "custom_app_scopes" {
       condition = alltrue([
         for n in local.scope_names : length([for s in(self.output.scopes == null ? [] : self.output.scopes) : s if s.name == n]) == 1
       ])
-      error_message = "These scope_names match no Unified RBAC scope, or more than one: ${join(", ", [for n in local.scope_names : "\"${n}\"" if length([for s in(self.output.scopes == null ? [] : self.output.scopes) : s if s.name == n]) != 1])}. Scopes are made in their workload (device groups in Defender for Endpoint, for example); give an ambiguous one by app_scope_ids."
+      error_message = "These scope_names match no Unified RBAC scope, or more than one: ${join(", ", [for n in local.scope_names : "\"${n}\"" if length([for s in(self.output.scopes == null ? [] : self.output.scopes) : s if s.name == n]) != 1])}. Scopes are made in the Defender portal, under Permissions, Microsoft Defender XDR, Scopes; give an ambiguous one by app_scope_ids."
     }
   }
 }

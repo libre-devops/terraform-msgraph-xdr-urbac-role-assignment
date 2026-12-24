@@ -27,8 +27,8 @@ The files also show each way to say where a role applies:
 | [`security-managers.yaml`](./urbac/security-managers.yaml) | `all_data_sources` | Every service, including any Microsoft adds later |
 | [`cloud-posture.yaml`](./urbac/cloud-posture.yaml) | `app_scope_ids` | A Graph `appScopeId`, sent as written |
 
-For a scope such as a device group, use `scope_names: [Tier 0 servers]` with its name in the portal.
-It is not in the files because the scope has to exist first.
+For a scope made under Permissions, Microsoft Defender XDR, Scopes in the Defender portal, use
+`scope_names` with its name there. It is not in the files because the scope has to exist first.
 
 The settings admin role is privileged, since it manages settings, so the guard checks it goes to a
 group. List users under `pim` in `settings-admins.yaml` and they become eligible for that group
