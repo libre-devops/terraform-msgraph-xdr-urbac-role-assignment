@@ -40,8 +40,10 @@ Unified RBAC has no conditions and no PIM, so a privileged guard is on by defaul
 that can manage Authorization and settings (which includes granting roles) is privileged, and the
 plan fails if a privileged role goes to anything but groups, or over every data source. Pair the
 group with PIM for Groups, from
-[`group/azuread`](https://registry.terraform.io/modules/libre-devops/group/azuread/latest), and
-privileged access becomes just in time.
+[`group/azuread`](https://registry.terraform.io/modules/libre-devops/group/azuread/latest) (who is
+eligible) and
+[`entra-pim-role-settings/msgraph`](https://registry.terraform.io/modules/libre-devops/entra-pim-role-settings/msgraph/latest)
+(what activating takes), and privileged access becomes just in time.
 
 ## Usage
 
@@ -241,7 +243,6 @@ so a description taken off a role would stay. The module sends an empty one, whi
 Not tested on a live tenant yet:
 
 - `scope_names`, which needs a scope such as a device group to exist first.
-- PIM for Groups, in the complete example.
 - What a person who holds a role can see and do. The tests read each role and assignment back from
   Graph, and nobody signed in with one. Check that in your own tenant before you rely on it.
 

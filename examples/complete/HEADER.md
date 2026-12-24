@@ -38,7 +38,7 @@ holds the role.
 The groups start empty, so nobody gains access until you add members. Every service in
 `data_sources` must use Unified RBAC in the tenant (Settings, Microsoft Defender XDR, Permissions
 and roles). Runs as a service principal with Microsoft Graph `RoleManagement.ReadWrite.Defender`,
-`Directory.Read.All` and `Group.ReadWrite.All`; PIM for Groups also needs
+`Directory.Read.All` and `Group.Create`; PIM for Groups also needs
 `PrivilegedEligibilitySchedule.ReadWrite.AzureADGroup` and `RoleManagementPolicy.ReadWrite.AzureADGroup`.
 
 [![Terraform Registry](https://img.shields.io/badge/registry-libre--devops-7B42BC?logo=terraform&logoColor=white)](https://registry.terraform.io/namespaces/libre-devops)

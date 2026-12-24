@@ -38,7 +38,7 @@ holds the role.
 The groups start empty, so nobody gains access until you add members. Every service in
 `data_sources` must use Unified RBAC in the tenant (Settings, Microsoft Defender XDR, Permissions
 and roles). Runs as a service principal with Microsoft Graph `RoleManagement.ReadWrite.Defender`,
-`Directory.Read.All` and `Group.ReadWrite.All`; PIM for Groups also needs
+`Directory.Read.All` and `Group.Create`; PIM for Groups also needs
 `PrivilegedEligibilitySchedule.ReadWrite.AzureADGroup` and `RoleManagementPolicy.ReadWrite.AzureADGroup`.
 
 [![Terraform Registry](https://img.shields.io/badge/registry-libre--devops-7B42BC?logo=terraform&logoColor=white)](https://registry.terraform.io/namespaces/libre-devops)
@@ -154,9 +154,9 @@ module "groups" {
   }
 }
 
-# Eligible users activate membership just in time, with MFA and a reason. Unified RBAC has no PIM
-# of its own, so this is where it comes from.
-module "pim" {
+# Unified RBAC has no PIM of its own, so just-in-time access comes from PIM for Groups: who may become
+# a member of the group that holds the role, and what activating it takes.
+module "pim_eligibility" {
   source  = "libre-devops/group/azuread"
   version = "~> 4.1"
 
@@ -171,18 +171,22 @@ module "pim" {
       }
     }
   ]...)
+}
 
-  role_management_policies = {
+module "pim_role_settings" {
+  source  = "libre-devops/entra-pim-role-settings/msgraph"
+  version = "~> 1.1"
+
+  groups = {
     for name, pim in local.pim : name => {
       group_id = module.groups.group_object_ids[name]
-      role_id  = "member"
-      activation_rules = {
-        maximum_duration                   = pim.activation_maximum
-        require_justification              = true
-        require_multifactor_authentication = true
+      activation = {
+        maximum_duration      = pim.activation_maximum
+        require_mfa           = true
+        require_justification = true
       }
-      eligible_assignment_rules = { expiration_required = true, expire_after = pim.eligible_for }
-      active_assignment_rules   = { expiration_required = true, expire_after = "P15D" }
+      eligible_assignment = { allow_permanent = false, maximum_duration = pim.eligible_for }
+      active_assignment   = { allow_permanent = false, maximum_duration = "P15D" }
     }
   }
 }
@@ -224,7 +228,8 @@ module "xdr_urbac_role_assignment" {
 | Name | Source | Version |
 | ---- | ------ | ------- |
 | <a name="module_groups"></a> [groups](#module\_groups) | libre-devops/group/azuread | ~> 4.1 |
-| <a name="module_pim"></a> [pim](#module\_pim) | libre-devops/group/azuread | ~> 4.1 |
+| <a name="module_pim_eligibility"></a> [pim\_eligibility](#module\_pim\_eligibility) | libre-devops/group/azuread | ~> 4.1 |
+| <a name="module_pim_role_settings"></a> [pim\_role\_settings](#module\_pim\_role\_settings) | libre-devops/entra-pim-role-settings/msgraph | ~> 1.1 |
 | <a name="module_xdr_urbac_role_assignment"></a> [xdr\_urbac\_role\_assignment](#module\_xdr\_urbac\_role\_assignment) | ../.. | n/a |
 
 ## Resources

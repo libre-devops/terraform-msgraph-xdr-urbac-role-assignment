@@ -29,9 +29,9 @@ module "groups" {
   }
 }
 
-# Eligible users activate membership just in time, with MFA and a reason. Unified RBAC has no PIM
-# of its own, so this is where it comes from.
-module "pim" {
+# Unified RBAC has no PIM of its own, so just-in-time access comes from PIM for Groups: who may become
+# a member of the group that holds the role, and what activating it takes.
+module "pim_eligibility" {
   source  = "libre-devops/group/azuread"
   version = "~> 4.1"
 
@@ -46,18 +46,22 @@ module "pim" {
       }
     }
   ]...)
+}
 
-  role_management_policies = {
+module "pim_role_settings" {
+  source  = "libre-devops/entra-pim-role-settings/msgraph"
+  version = "~> 1.1"
+
+  groups = {
     for name, pim in local.pim : name => {
       group_id = module.groups.group_object_ids[name]
-      role_id  = "member"
-      activation_rules = {
-        maximum_duration                   = pim.activation_maximum
-        require_justification              = true
-        require_multifactor_authentication = true
+      activation = {
+        maximum_duration      = pim.activation_maximum
+        require_mfa           = true
+        require_justification = true
       }
-      eligible_assignment_rules = { expiration_required = true, expire_after = pim.eligible_for }
-      active_assignment_rules   = { expiration_required = true, expire_after = "P15D" }
+      eligible_assignment = { allow_permanent = false, maximum_duration = pim.eligible_for }
+      active_assignment   = { allow_permanent = false, maximum_duration = "P15D" }
     }
   }
 }
