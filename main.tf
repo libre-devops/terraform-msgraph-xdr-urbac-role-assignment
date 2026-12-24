@@ -6,7 +6,7 @@ resource "msgraph_resource" "role_definition" {
 
   url         = local.roles_url
   api_version = var.api_version
-  # An empty description clears the old one. Graph ignores a null.
+  # An empty description clears the old one. The provider does not send a null.
   body = {
     displayName     = each.key
     description     = each.value.description == null ? "" : each.value.description

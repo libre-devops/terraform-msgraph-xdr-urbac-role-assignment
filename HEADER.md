@@ -227,13 +227,16 @@ Each is a fault or a gap in Graph beta, and may be fixed without notice.
 | Accepts two permissions and leaves them out of the role: `microsoft.xdr/securityposture/posturemanagement/applicationhandling/manage` and `.../baselineassessmentprofiles/manage`. Whether another licence changes this is not known | A role without the permission, and no error | Warns. The schema refuses them |
 | Refuses `microsoft.xdr/*`, `microsoft.xdr/securityposture/*`, `microsoft.xdr/securityposture/read`, `microsoft.xdr/securityposture/posturemanagement/read` and `microsoft.xdr/securityposture/posturemanagement/remediationhandling/manage` | `400 ... is not a valid permission for storage` | Fails the plan |
 | Returns `directoryScopeIds: ["/"]` on every assignment, even one over a single service | In a script that reads that field, every assignment looks tenant-wide | Uses `appScopeIds`, which holds what the assignment covers |
-| Ignores a `null` description on a role | The old description stays | Sends an empty one, which clears it |
 
 | Permission sent | Permission stored |
 | --------------- | ----------------- |
 | `microsoft.xdr/configuration/security/manage` | `microsoft.xdr/configuration/security/core/manage` |
 | `microsoft.xdr/configuration/security/read` | `microsoft.xdr/configuration/security/core/read` |
 | `microsoft.xdr/secops/securitydata/read` | `microsoft.xdr/secops/securitydata/basics/read` |
+
+The Terraform provider has a gap of its own: it does not send a value changed to null
+([microsoft/terraform-provider-msgraph#170](https://github.com/microsoft/terraform-provider-msgraph/issues/170)),
+so a description taken off a role would stay. The module sends an empty one, which clears it.
 
 Not tested on a live tenant yet:
 
