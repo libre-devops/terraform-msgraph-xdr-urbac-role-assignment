@@ -13,6 +13,9 @@ role_assignments:
   security_managers:
     role_definition_keys: [LDO Security Reader]
     groups: [sg-ldo-dev-urbac-security-managers]
+    # People can be named too, by object id, with a group or without one. A group is easier to keep
+    # right: people join and leave it, and the assignment stays as it is.
+    # principal_ids: ["11111111-1111-1111-1111-111111111111"]
     # Every service, including any Microsoft adds later. The guard refuses this for a role that
     # manages settings.
     all_data_sources: true

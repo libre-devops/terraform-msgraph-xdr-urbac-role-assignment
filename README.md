@@ -197,6 +197,9 @@ not in the known list, in the editor and in CI:
 - **Turn Unified RBAC on per workload first**, in the Defender portal (System, Settings, Microsoft
   Defender XDR, Permissions and roles). Graph cannot do it. Defender for Cloud and Exposure
   Management use Unified RBAC from the start.
+- **Groups or people.** `principal_ids` takes the object ids of either, and each has been assigned on a
+  live tenant. A group is the better choice: people join and leave it without a change here, and only
+  a group can be made eligible through PIM.
 - **Role names need not be unique.** Unified RBAC lets two roles share a display name, and roles
   imported from the older Defender models often do. A `role_names` entry that matches more than one
   role fails the plan; give that role by `role_ids`.
@@ -218,8 +221,8 @@ not in the known list, in the editor and in CI:
 
 ## What the beta API does
 
-Found by creating, changing and deleting roles and assignments on a live tenant on 22 and 23 December
-2026.
+Found by creating, changing and deleting roles and assignments on a live tenant between 22 and 25
+December 2026.
 Each is a fault or a gap in Graph beta, and may be fixed without notice.
 
 | What Graph does | What you would see | What the module does |
@@ -231,6 +234,7 @@ Each is a fault or a gap in Graph beta, and may be fixed without notice.
 | Accepts two permissions and leaves them out of the role: `microsoft.xdr/securityposture/posturemanagement/applicationhandling/manage` and `.../baselineassessmentprofiles/manage`. Whether another licence changes this is not known | A role without the permission, and no error | Warns. The schema refuses them |
 | Refuses `microsoft.xdr/*`, `microsoft.xdr/securityposture/*`, `microsoft.xdr/securityposture/read`, `microsoft.xdr/securityposture/posturemanagement/read` and `microsoft.xdr/securityposture/posturemanagement/remediationhandling/manage` | `400 ... is not a valid permission for storage` | Fails the plan |
 | Returns `directoryScopeIds: ["/"]` on every assignment, even one over a single service | In a script that reads that field, every assignment looks tenant-wide | Uses `appScopeIds`, which holds what the assignment covers |
+| Refuses `$expand=principals` on an assignment, although [its reference page](https://learn.microsoft.com/en-us/graph/api/resources/unifiedroleassignmentmultiple?view=graph-rest-beta) offers it | In a script, `400 Could not find a property named 'principals'` | Reads `principalIds`, and looks up what each id is with `directoryObjects/getByIds` |
 
 | Permission sent | Permission stored |
 | --------------- | ----------------- |
@@ -246,7 +250,8 @@ Not tested on a live tenant yet:
 
 - `scope_names`, which needs a scope to exist first.
 - What a person who holds a role can see and do. The tests read each role and assignment back from
-  Graph, and nobody signed in with one. Check that in your own tenant before you rely on it.
+  Graph, and nobody used the portal with one of these roles as their only access. Check that in your
+  own tenant before you rely on it.
 
 ## Examples
 
