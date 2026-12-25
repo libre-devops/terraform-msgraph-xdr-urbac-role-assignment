@@ -605,3 +605,51 @@ run "schema_agrees_with_the_module" {
     error_message = "Each of the 55 permissions tried belongs in exactly one list."
   }
 }
+
+# The provider looks for an expression in every answer, so one that fits an answer that worked would
+# send a create again.
+run "a_retry_expression_only_fits_an_answer_that_failed" {
+  command = plan
+
+  variables {
+    retry_error_message_regex = ["principal", "(?i)DOES NOT EXIST", "RESPONSE 403"]
+  }
+
+  assert {
+    condition = alltrue([
+      for expression in local.retry.error_message_regex :
+      length(regexall(expression, "POST https://graph.microsoft.com/beta/roleManagement/defender/roleAssignments\nRESPONSE 201: 201 Created\nERROR CODE UNAVAILABLE\n{ \"displayName\": \"does not exist\", \"principalIds\": [] }")) == 0
+    ])
+    error_message = "No expression may fit an answer that worked, whatever words it holds."
+  }
+
+  assert {
+    condition = alltrue([
+      for i, answer in ["RESPONSE 400: 400 Bad Request\nERROR CODE: BadRequest\n{ \"message\": \"Unknown principal\" }", "RESPONSE 400: 400 Bad Request\nERROR CODE: BadRequest\n{ \"message\": \"It does not exist\" }", "RESPONSE 403: 403 Forbidden\nERROR CODE: Forbidden"] :
+      length(regexall(local.retry.error_message_regex[i], "POST https://graph.microsoft.com/beta/roleManagement/defender/roleAssignments\n${answer}")) == 1
+    ])
+    error_message = "Each expression should fit the error it was written for."
+  }
+
+  assert {
+    condition = alltrue(concat(
+      [for r in msgraph_resource.role_definition : r.retry.error_message_regex == tolist(local.retry.error_message_regex)],
+      [for r in msgraph_resource.role_assignment : r.retry.error_message_regex == tolist(local.retry.error_message_regex)],
+    ))
+    error_message = "The roles and the assignments should both take the guarded expressions."
+  }
+}
+
+# The provider refuses an empty list, in an error that does not name the input.
+run "no_retry_expressions_means_none" {
+  command = plan
+
+  variables {
+    retry_error_message_regex = []
+  }
+
+  assert {
+    condition     = alltrue([for r in msgraph_resource.role_assignment : r.retry == null])
+    error_message = "An empty list should count as one that was not given."
+  }
+}

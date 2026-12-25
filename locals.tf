@@ -3,6 +3,16 @@ locals {
   assignments_url = "roleManagement/defender/roleAssignments"
   scopes_url      = "roleManagement/defender/customAppScopes"
 
+  # The provider looks for these in every answer from Graph. An expression that also fits one that worked
+  # would send a create again, and leave an assignment that is in nobody's state. So each has to come
+  # after a status of 400 or more. One that names the RESPONSE itself is used as it is.
+  retry = length(coalesce(var.retry_error_message_regex, [])) == 0 ? null : {
+    error_message_regex = [
+      for expression in var.retry_error_message_regex :
+      strcontains(expression, "RESPONSE") ? expression : "(?s)RESPONSE [45][0-9]{2}: .*(?:${expression})"
+    ]
+  }
+
   # One assignment per role of each entry. Keys ("label|rN") and role_source are known at plan
   # even when a role id or principal id is computed: computed values live only in the map values
   # and are read in the resource body, never in for_each.

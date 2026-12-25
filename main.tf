@@ -16,7 +16,7 @@ resource "msgraph_resource" "role_definition" {
   update_method           = "PATCH"
   ignore_missing_property = true
 
-  retry = var.retry_error_message_regex == null ? null : { error_message_regex = var.retry_error_message_regex }
+  retry = local.retry
 
   timeouts {
     create = var.timeouts.create
@@ -44,7 +44,7 @@ data "msgraph_resource" "role_by_name" {
     permissions = "value[0].rolePermissions[].allowedResourceActions[]"
   }
 
-  retry = var.retry_error_message_regex == null ? null : { error_message_regex = var.retry_error_message_regex }
+  retry = local.retry
 
   timeouts {
     read = var.timeouts.read
@@ -70,7 +70,7 @@ data "msgraph_resource" "role_by_id" {
     permissions = "rolePermissions[].allowedResourceActions[]"
   }
 
-  retry = var.retry_error_message_regex == null ? null : { error_message_regex = var.retry_error_message_regex }
+  retry = local.retry
 
   timeouts {
     read = var.timeouts.read
@@ -88,7 +88,7 @@ data "msgraph_resource" "custom_app_scopes" {
     scopes = "value[].{id: id, type: type, name: displayName}"
   }
 
-  retry = var.retry_error_message_regex == null ? null : { error_message_regex = var.retry_error_message_regex }
+  retry = local.retry
 
   timeouts {
     read = var.timeouts.read
@@ -118,7 +118,7 @@ data "msgraph_resource_action" "principals" {
     objects = "value[].{id: id, type: \"@odata.type\"}"
   }
 
-  retry = var.retry_error_message_regex == null ? null : { error_message_regex = var.retry_error_message_regex }
+  retry = local.retry
 
   timeouts {
     read = var.timeouts.read
@@ -143,7 +143,7 @@ resource "msgraph_resource" "role_assignment" {
   update_method           = "PATCH"
   ignore_missing_property = true
 
-  retry = var.retry_error_message_regex == null ? null : { error_message_regex = var.retry_error_message_regex }
+  retry = local.retry
 
   timeouts {
     create = var.timeouts.create

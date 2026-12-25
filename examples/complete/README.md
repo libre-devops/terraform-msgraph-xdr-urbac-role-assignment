@@ -126,7 +126,7 @@ role_assignments:
 data "azuread_client_config" "current" {}
 
 locals {
-  files = [for f in fileset("${path.module}/urbac", "**/*.yaml") : yamldecode(file("${path.module}/urbac/${f}"))]
+  files = [for f in fileset("${path.module}/urbac", "**/*.{yaml,yml}") : yamldecode(file("${path.module}/urbac/${f}"))]
 
   # Every file's groups, roles and assignments, gathered into one map of each. The same key in two
   # files fails the plan, where merge() would quietly keep the last.
